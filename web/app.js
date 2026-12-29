@@ -8,6 +8,7 @@
     validationLoaded: false,
   };
 
+  
   const $ = (id) => document.getElementById(id);
 
   const fmtINR = (n) => {
