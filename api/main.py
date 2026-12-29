@@ -100,12 +100,14 @@ def validation() -> dict[str, Any]:
         val = json.load(f)
     with (ROOT / "artifacts" / "data_audit.json").open("r", encoding="utf-8") as f:
         audit = json.load(f)
-    return {"validation": val, "data_audit": audit, "split_info": SPLIT_INFO}
+    abl_path = ROOT / "artifacts" / "ablation_summary.json"
+    ablation = json.loads(abl_path.read_text(encoding="utf-8")) if abl_path.exists() else None
+    return {"validation": val, "data_audit": audit, "split_info": SPLIT_INFO, "ablation": ablation}
 
 
 @app.get("/api/plots/{filename}")
 def get_plot(filename: str) -> FileResponse:
-    allowed = {"plot_baselines.png", "plot_calibration.png", "plot_backtest.png"}
+    allowed = {"plot_baselines.png", "plot_calibration.png", "plot_backtest.png", "plot_ablation.png"}
     if filename not in allowed:
         raise HTTPException(status_code=404, detail="Plot not found")
     path = ROOT / "artifacts" / filename
