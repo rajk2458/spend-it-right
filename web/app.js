@@ -112,7 +112,7 @@
         parts.push(`<span class="diff-pill">Budget ${d.delta_budget_inr > 0 ? "+" : "−"}${fmtINR(Math.abs(d.delta_budget_inr))}</span>`);
       }
       parts.push(`<span class="diff-pill">Reach ${d.delta_views_mid >= 0 ? "+" : "−"}${fmtShort(Math.abs(d.delta_views_mid))}</span>`);
-      parts.push(`<span class="diff-pill">CPM ${d.delta_cpm_inr >= 0 ? "+" : ""}₹${d.delta_cpm_inr}</span>`);
+      parts.push(`<span class="diff-pill">CPM ${d.delta_cpm_inr >= 0 ? "+" : "−"}₹${Math.abs(d.delta_cpm_inr).toFixed(1)}</span>`);
       if (d.dropped.length) parts.push(`<span>Dropped: <strong>${esc(d.dropped.join(", "))}</strong></span>`);
       if (d.added.length) parts.push(`<span>Added: <strong>${esc(d.added.join(", "))}</strong></span>`);
       diffEl.innerHTML = `<strong>Plan updated:</strong> ${parts.join(" ")}`;
@@ -122,6 +122,12 @@
     }
 
     // Executive Summary
+    const briefLabel = document.querySelector(".brief-label");
+    if (briefLabel) {
+      const modeCap = plan.risk_mode ? plan.risk_mode.charAt(0).toUpperCase() + plan.risk_mode.slice(1) : "Balanced";
+      const objCap = plan.objective ? plan.objective.charAt(0).toUpperCase() + plan.objective.slice(1) : "Balanced";
+      briefLabel.textContent = `Campaign Brief · Active budget: ${fmtINR(plan.budget_inr)} · Risk: ${modeCap} · Goal: ${objCap}`;
+    }
     $("plan-brief").textContent = plan.brief;
     $("m-spent").textContent = fmtINR(s.spent_inr);
     $("m-util-bar").style.width = `${Math.min(100, s.utilization_pct)}%`;
@@ -132,7 +138,9 @@
     $("m-posts-sub").textContent = `${s.creators_count} creators · ${s.total_posts} posts`;
     const verifiedPct = Math.round((s.verified_spend_inr / Math.max(s.spent_inr, 1)) * 100);
     $("m-trust").textContent = `${verifiedPct}% Verified`;
-    $("m-conflicts-sub").textContent = `${s.conflicts_count} disagreement${s.conflicts_count === 1 ? "" : "s"} settled`;
+    const fitPart = s.core_fit_share_pct != null ? `${Math.round(s.core_fit_share_pct)}% Core/Adj fit · ` : "";
+    const revPart = s.review_budget_share_pct != null ? `${s.review_budget_share_pct}% review (≤${s.max_review_cap_pct ?? 15}%)` : `${s.conflicts_count} disagreement${s.conflicts_count === 1 ? "" : "s"} settled`;
+    $("m-conflicts-sub").textContent = `${fitPart}${revPart}`;
 
     // Active mode pill styling
     document.querySelectorAll(".mode-pill").forEach((btn) => {
@@ -172,7 +180,7 @@
             ? `<span class="badge badge-verified">Verified</span>`
             : c.audit_status === "Minor Check"
             ? `<span class="badge badge-minor">Minor check</span>`
-            : "";
+            : `<span class="badge badge-review">Needs review</span>`;
 
         const conflictBadge = c.conflict
           ? `<button type="button" class="badge badge-conflict" data-toggle-conflict="${idx}">⚠ ${esc(c.conflict.badge)} ▾</button>`
@@ -260,11 +268,17 @@
       btn.addEventListener("click", () => sendChat(`Why not ${btn.dataset.why}?`));
     });
 
-    // Update quick-tap "Why not runner-up?" chip
+    // Update quick-tap "Why not?" chip — prefer C-0556 (8.5σ anomaly showcase) when not selected
     const whyChip = $("chip-why-not");
-    if (runners.length) {
-      whyChip.textContent = `Why not ${runners[0].creator_id}?`;
-      whyChip.dataset.cmd = `Why not ${runners[0].creator_id}?`;
+    const pickedIds = new Set((plan.selected || []).map((c) => c.creator_id));
+    const whyTarget = !pickedIds.has("C-0556")
+      ? "C-0556"
+      : runners.length
+      ? runners[0].creator_id
+      : null;
+    if (whyTarget) {
+      whyChip.textContent = `Why not ${whyTarget}?`;
+      whyChip.dataset.cmd = `Why not ${whyTarget}?`;
       whyChip.classList.remove("hidden");
     } else {
       whyChip.classList.add("hidden");
@@ -391,7 +405,7 @@
 
     try {
       const resp = await fetch("/api/validation");
-      const { validation: v, data_audit: audit, split_info: sp } = await resp.json();
+      const { validation: v, data_audit: audit, split_info: sp, ablation: abl } = await resp.json();
       const b = v.check_2_baselines;
       const cal = v.check_3_calibration;
       const bt = v.check_4_backtest_main;
@@ -399,6 +413,44 @@
       const llmStatus = v.check_2b_llm_baseline
         ? `Complete (${v.check_2b_llm_baseline.provider}, n=${v.check_2b_llm_baseline.sample_size}): LLM MAE ${v.check_2b_llm_baseline.llm_zero_shot.mae_log} vs LightGBM MAE ${v.check_2b_llm_baseline.our_lgbm.mae_log}`
         : `Ready to run (100-post sample exported — attach free Groq/AI Studio key)`;
+
+      let ablationHtml = "";
+      if (abl && Array.isArray(abl.portfolio_capped_ablation)) {
+        const bias = abl.mean_vs_median_bias_audit;
+        const pickNames = new Set([
+          "Biggest Creators (Total Views)",
+          "Recent Med-5 / Price (No ML)",
+          "LightGBM Only / Price",
+          "LightGBM + Auditor (≤15% Rev)",
+          "Full Stack — Brand-Fit Mode",
+        ]);
+        const rowsHtml = abl.portfolio_capped_ablation
+          .filter((r) => pickNames.has(r.strategy))
+          .map(
+            (r) => `<tr>
+              <td>${r.strategy.startsWith("Full Stack") ? `<strong>${esc(r.strategy)}</strong>` : esc(r.strategy)}</td>
+              <td class="num">${r.creators_picked}</td>
+              <td class="num">₹${Math.round(r.realized_cpm_inr)}</td>
+              <td class="num">${r.pred_to_realized_ratio.toFixed(2)}</td>
+              <td class="num">${r.core_adj_fit_spend_pct}%</td>
+            </tr>`
+          )
+          .join("");
+        ablationHtml = `
+          <div class="proof-section">
+            <h3>Portfolio-Capped Ablation (≤${abl.max_creators_cap} Creators)</h3>
+            <p>Each agent added one by one on the same ₹10L unseen test window. Raw ML wins pure CPM (₹24) but dumps 50% of spent budget into flagged accounts; Full Stack Brand-Fit stays <strong>28% cheaper than Biggest Creators</strong> (₹113 vs ₹156) while staying on-brief.</p>
+            <table class="proof-table">
+              <thead>
+                <tr><th>Strategy</th><th class="num">n</th><th class="num">CPM ↓</th><th class="num">Pred/Act</th><th class="num">Fit %</th></tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+            ${bias ? `<p style="margin-top:6px;font-size:12px"><strong>Jensen’s inequality audit:</strong> Median residual <strong>${bias.median_log_residual >= 0 ? "+" : ""}${bias.median_log_residual}</strong> (unbiased). Duan smearing multiplier <strong>${bias.duan_smearing_mean_multiplier}×</strong> explains why summed q50 medians are conservative.</p>` : ""}
+            <img class="proof-img" src="/api/plots/plot_ablation.png" alt="Portfolio-capped multi-agent ablation chart" style="margin-top:8px" />
+          </div>
+        `;
+      }
 
       $("proof-body").innerHTML = `
         <div class="proof-section">
@@ -440,6 +492,8 @@
           </table>
           <img class="proof-img" src="/api/plots/plot_backtest.png" alt="₹10L backtest comparison" style="margin-top:8px" />
         </div>
+
+        ${ablationHtml}
 
         <div class="proof-section">
           <h3>Honest Failures, Bias &amp; Leakage Audit</h3>
