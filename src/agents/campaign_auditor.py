@@ -22,10 +22,10 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 # Simple synonym expansion so short plain-English briefs match real Indian YouTube titles/tags
 BRIEF_EXPANSIONS: dict[str, list[str]] = {
-    "sunscreen": ["skin", "skincare", "beauty", "makeup", "glow", "routine", "cream", "face", "summer", "hair", "grooming", "howto", "style", "fashion", "college", "student", "review", "tips"],
-    "skincare": ["skin", "beauty", "serum", "makeup", "glow", "routine", "acne", "cream", "face", "review", "tips", "howto", "style"],
-    "college": ["student", "campus", "hostel", "exam", "youth", "comedy", "vlog", "study", "career", "friends", "lifestyle", "fashion", "budget", "tech"],
-    "student": ["college", "campus", "exam", "study", "youth", "career", "budget", "comedy", "vlog", "education", "tips"],
+    "sunscreen": ["skin", "skincare", "beauty", "makeup", "glow", "routine", "cream", "face", "summer", "hair", "grooming", "howto", "style", "fashion", "college", "student", "spf", "uv", "tan", "derma"],
+    "skincare": ["skin", "beauty", "serum", "makeup", "glow", "routine", "acne", "cream", "face", "spf", "howto", "style", "grooming"],
+    "college": ["student", "campus", "hostel", "exam", "youth", "study", "career", "fashion", "budget", "style", "lifestyle"],
+    "student": ["college", "campus", "exam", "study", "youth", "career", "budget", "education", "lifestyle"],
     "phone": ["mobile", "smartphone", "tech", "unboxing", "review", "gadget", "camera", "android", "iphone", "5g"],
     "laptop": ["tech", "pc", "coding", "student", "review", "unboxing", "gadget", "college"],
     "fitness": ["gym", "workout", "diet", "health", "yoga", "protein", "weight", "running", "exercise"],
@@ -33,23 +33,27 @@ BRIEF_EXPANSIONS: dict[str, list[str]] = {
     "fashion": ["outfit", "haul", "style", "wear", "clothes", "shopping", "lookbook", "lifestyle", "beauty"],
 }
 
-CATEGORY_AFFINITY_MAP: dict[str, set[str]] = {
-    "sunscreen": {"Howto & Style", "Entertainment", "People & Blogs", "Comedy", "Education"},
-    "skincare": {"Howto & Style", "People & Blogs", "Entertainment"},
-    "beauty": {"Howto & Style", "People & Blogs", "Entertainment"},
-    "makeup": {"Howto & Style", "People & Blogs"},
-    "college": {"Comedy", "Education", "Entertainment", "People & Blogs", "Howto & Style", "Science & Technology"},
-    "student": {"Education", "Comedy", "Science & Technology", "People & Blogs", "Howto & Style"},
-    "tech": {"Science & Technology", "Education", "Entertainment"},
-    "phone": {"Science & Technology", "Entertainment"},
-    "laptop": {"Science & Technology", "Education"},
-    "gadget": {"Science & Technology"},
-    "fitness": {"Sports", "Howto & Style", "Education", "People & Blogs"},
-    "food": {"Howto & Style", "People & Blogs", "Entertainment"},
-    "fashion": {"Howto & Style", "People & Blogs", "Entertainment"},
-    "music": {"Music", "Entertainment"},
-    "game": {"Gaming", "Entertainment"},
+# Tiered category affinity: (core, adjacent, broad_overlap)
+CATEGORY_AFFINITY_TIERS: dict[str, dict[str, float]] = {
+    "sunscreen": {"Howto & Style": 1.00, "People & Blogs": 0.72, "Education": 0.50, "Comedy": 0.45, "Entertainment": 0.36},
+    "skincare": {"Howto & Style": 1.00, "People & Blogs": 0.72, "Entertainment": 0.32, "Comedy": 0.30},
+    "beauty": {"Howto & Style": 1.00, "People & Blogs": 0.74, "Entertainment": 0.30},
+    "makeup": {"Howto & Style": 1.00, "People & Blogs": 0.68},
+    "fashion": {"Howto & Style": 1.00, "People & Blogs": 0.72, "Entertainment": 0.40},
+    "college": {"Comedy": 0.65, "Education": 0.65, "Howto & Style": 0.68, "People & Blogs": 0.65, "Science & Technology": 0.55, "Entertainment": 0.45},
+    "student": {"Education": 0.85, "Howto & Style": 0.62, "Comedy": 0.58, "Science & Technology": 0.58, "People & Blogs": 0.58, "Entertainment": 0.40},
+    "tech": {"Science & Technology": 1.00, "Education": 0.68, "Entertainment": 0.35},
+    "phone": {"Science & Technology": 1.00, "Education": 0.55, "Entertainment": 0.35},
+    "laptop": {"Science & Technology": 1.00, "Education": 0.70},
+    "gadget": {"Science & Technology": 1.00},
+    "fitness": {"Sports": 0.95, "Howto & Style": 0.85, "People & Blogs": 0.65, "Education": 0.58},
+    "food": {"Howto & Style": 0.95, "People & Blogs": 0.75, "Entertainment": 0.42},
+    "music": {"Music": 1.00, "Entertainment": 0.50},
+    "game": {"Gaming": 1.00, "Science & Technology": 0.48, "Entertainment": 0.42},
 }
+
+# Product-intent briefs get stronger weight on the primary product category
+PRODUCT_KEYWORDS = {"sunscreen", "skincare", "beauty", "makeup", "fashion", "phone", "laptop", "gadget", "fitness", "food", "music", "game"}
 
 
 def _robust_z(val: float, med: float, mad: float) -> float:
@@ -87,6 +91,8 @@ class CampaignAuditor:
             views_cv = float(np.std(views) / max(np.mean(views), 1.0)) if len(views) >= 3 else 0.5
             c_dis = float(grp["comments_disabled"].mean())
             r_dis = float(grp["ratings_disabled"].mean())
+            ep_frac = float(grp["is_episode_or_part"].mean()) if "is_episode_or_part" in grp.columns else 0.0
+            tr_frac = float(grp["is_trailer_or_official"].mean()) if "is_trailer_or_official" in grp.columns else 0.0
             cat = str(grp["category_name"].mode().iloc[0])
             text_blob = " ".join(
                 (grp["title"].fillna("").head(25) + " " + grp["tags"].fillna("").head(25).str.replace("|", " ", regex=False)).tolist()
@@ -104,6 +110,8 @@ class CampaignAuditor:
                 "views_cv": views_cv,
                 "comments_disabled_frac": c_dis,
                 "ratings_disabled_frac": r_dis,
+                "episode_frac": ep_frac,
+                "trailer_frac": tr_frac,
                 "text_blob": f"{cat} {text_blob}",
             })
 
@@ -187,6 +195,8 @@ class CampaignAuditor:
                 "iso_unusual": bool(r["iso_flag"] == -1),
                 "iso_score": round(float(r["iso_score"]), 3),
                 "sparse_history": bool(sparse_flag),
+                "episode_frac": round(float(r["episode_frac"]), 3),
+                "trailer_frac": round(float(r["trailer_frac"]), 3),
                 "max_view_spike_x": round(float(r["max_view_spike_x"]), 1),
                 "status": status,
                 "audit_penalty": penalty,
@@ -208,16 +218,17 @@ class CampaignAuditor:
         max_sim = float(np.max(sims)) if len(sims) else 1.0
         norm_sims = sims / max(max_sim, 0.12)
 
-        # Determine category affinity from brief keywords
+        # Tiered category affinity: product keywords take higher priority than audience keywords
         low_brief = brief.lower()
-        preferred_cats: set[str] = set()
-        for kw, cats in CATEGORY_AFFINITY_MAP.items():
+        matched_tiers: list[tuple[bool, dict[str, float]]] = []
+        for kw, tiers in CATEGORY_AFFINITY_TIERS.items():
             if kw in low_brief:
-                preferred_cats |= cats
+                matched_tiers.append((kw in PRODUCT_KEYWORDS, tiers))
 
-        # Penalize News & Politics slightly for consumer lifestyle launches unless asked
+        # Penalize News & Politics and episodic TV/trailer upload channels for consumer product briefs
         is_lifestyle = any(k in low_brief for k in ["sunscreen", "skincare", "beauty", "makeup", "fashion", "college", "student", "food", "fitness"])
         wants_news = any(k in low_brief for k in ["news", "politics", "election", "report"])
+        is_product_brief = any(k in low_brief for k in PRODUCT_KEYWORDS)
 
         avoid_pats = [re.compile(re.escape(t.strip()), re.IGNORECASE) for t in (avoid_terms or []) if t.strip()]
 
@@ -227,18 +238,44 @@ class CampaignAuditor:
             text_fit = float(np.clip(norm_sims[idx], 0.0, 1.0))
             cat = base["primary_category"]
 
-            if preferred_cats:
-                cat_fit = 0.85 if cat in preferred_cats else 0.25
+            if matched_tiers:
+                num = 0.0
+                den = 0.0
+                for is_prod, tiers in matched_tiers:
+                    w = 2.0 if is_prod else 0.75
+                    num += w * tiers.get(cat, 0.18)
+                    den += w
+                cat_fit = num / max(den, 1e-6)
             else:
                 cat_fit = 0.65
 
             if is_lifestyle and not wants_news and cat == "News & Politics":
-                cat_fit = 0.10
+                cat_fit = 0.08
 
-            fit_score = round(float(np.clip(0.55 * text_fit + 0.45 * cat_fit, 0.05, 1.0)), 3)
+            if cat_fit >= 0.78:
+                cat_tier = "Core"
+            elif cat_fit >= 0.56:
+                cat_tier = "Adjacent"
+            elif cat_fit >= 0.35:
+                cat_tier = "Broad"
+            else:
+                cat_tier = "Off-target"
+
+            # TV serial / webisode / official trailer channels rarely fit authentic product integrations
+            format_mult = 1.0
+            checks = list(base["checks"])
+            ep_frac = base["episode_frac"]
+            tr_frac = base["trailer_frac"]
+            if is_product_brief and (ep_frac >= 0.40 or tr_frac >= 0.45):
+                format_mult = 0.42
+                if ep_frac >= 0.40:
+                    checks.append(f"Episodic/TV-serial upload channel ({ep_frac*100:.0f}% episode titles) — lower creator-integration fit")
+                else:
+                    checks.append(f"Official trailer/clip channel ({tr_frac*100:.0f}% trailer titles) — lower creator-integration fit")
+
+            fit_score = round(float(np.clip((0.40 * text_fit + 0.60 * cat_fit) * format_mult, 0.05, 1.0)), 3)
 
             avoid_hit = any(p.search(base["text_blob"]) for p in avoid_pats)
-            checks = list(base["checks"])
             status = base["status"]
             penalty = base["audit_penalty"]
 
@@ -254,7 +291,10 @@ class CampaignAuditor:
                 "status": status,
                 "audit_penalty": penalty,
                 "brand_fit_score": fit_score,
+                "category_fit_tier": cat_tier,
                 "text_fit_score": round(text_fit, 3),
+                "episode_frac": ep_frac,
+                "trailer_frac": tr_frac,
                 "sparse_history": base["sparse_history"],
                 "post_count": base["post_count"],
                 "like_z": base["like_z"],
