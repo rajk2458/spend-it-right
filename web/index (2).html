@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Spend It Right — AI-Native Creator Campaign Co-Pilot</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23DCE7F5'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23D946EF' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%2334486B'/%3E%3C/svg%3E" />
+  <meta name="description" content="Turn a plain-English campaign goal and budget into a calibrated, audited creator spending plan powered by trained ML and three collaborating AI agents." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Minimal Header -->
+    <header class="topbar" id="topbar">
+      <button type="button" class="brand-btn" id="btn-home" aria-label="Spend It Right home">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">Spend It Right</span>
+      </button>
+      <div class="topbar-actions">
+        <span class="snapshot-meta" id="snapshot-meta">Snapshot: Nov 2026</span>
+        <button type="button" class="btn-ghost" id="btn-proof-lab">Proof &amp; Model Lab</button>
+      </div>
+    </header>
+
+    <!-- STAGE 1: Calm Goal Entry (Zero Forms, Zero Filters) -->
+    <main id="entry-view" class="entry-view">
+      <div class="entry-inner">
+        <p class="eyebrow">AI-Native Campaign Co-Pilot · EnCode × Live2.ai</p>
+        <h1 class="hero-title">Say what you’re launching.<br /><em>We’ll decide where every rupee goes.</em></h1>
+        <p class="hero-sub">
+          Three specialist agents work together behind one plan — forecasting rising topics, predicting creator reach with calibrated 80% ranges, and flagging unusual metrics before you spend.
+        </p>
+
+        <form class="goal-box" id="entry-form" autocomplete="off">
+          <textarea
+            id="entry-input"
+            rows="2"
+            placeholder="e.g. We are launching a sunscreen for college students and we have ₹10 lakh."
+            aria-label="Describe your campaign goal and budget"
+            required
+          ></textarea>
+          <div class="goal-box-footer">
+            <span class="goal-hint">Plain English · No forms or filters · Simulated fees labeled</span>
+            <button type="submit" class="btn-primary" id="btn-generate">
+              <span>Build Plan</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </form>
+
+        <div class="clarify-banner hidden" id="clarify-banner" role="status" aria-live="polite"></div>
+
+        <div class="example-row" aria-label="Example briefs">
+          <button type="button" class="example-chip" data-prompt="We are launching a sunscreen for college students and we have ₹10 lakh.">
+            Sunscreen for college students · ₹10L
+          </button>
+          <button type="button" class="example-chip" data-prompt="Launch a budget 5G smartphone review campaign for students with ₹8 lakh.">
+            Budget phone reviews · ₹8L
+          </button>
+          <button type="button" class="example-chip" data-prompt="Healthy protein snack for young fitness enthusiasts, ₹6 lakh, safe verified creators only.">
+            Fitness snack (conservative) · ₹6L
+          </button>
+        </div>
+
+        <div class="trust-footnote">
+          <span>Trained LightGBM + Mondrian 80% CQR</span>
+          <span class="dot-sep" aria-hidden="true">·</span>
+          <span>31,155 real 2024–2026 posts &amp; Shorts</span>
+          <span class="dot-sep" aria-hidden="true">·</span>
+          <button type="button" class="link-inline" id="btn-open-proof-entry">Inspect validation checks</button>
+        </div>
+
+        <figure class="hero-art-card" aria-label="Three collaborating AI agents overview">
+          <img
+            src="/static/assets/agents-backdrop.png"
+            alt="Three collaborating AI agents: Trend Scout, Influencer Intel, and Campaign Auditor"
+            class="hero-art-img"
+            loading="eager"
+          />
+        </figure>
+      </div>
+    </main>
+
+    <!-- STAGE 2: Unified AI-Native Plan Workspace -->
+    <main id="plan-view" class="plan-view hidden" aria-live="polite">
+      <!-- Co-pilot Reply Strip -->
+      <section class="copilot-strip" id="copilot-strip">
+        <div class="copilot-avatar" aria-hidden="true">S</div>
+        <div class="copilot-body">
+          <div class="copilot-header">
+            <span class="copilot-label">Strategist Co-Pilot</span>
+            <span class="guard-tag" id="guard-tag">Number Guard · Verified</span>
+          </div>
+          <p class="copilot-message" id="copilot-message"></p>
+        </div>
+      </section>
+
+      <!-- Animated Diff Banner (shown after live adaptation) -->
+      <section class="diff-banner hidden" id="diff-banner" aria-label="Changes from previous plan"></section>
+
+      <!-- Executive Recommendation Summary -->
+      <section class="exec-card" id="exec-card">
+        <div class="exec-top">
+          <div>
+            <div class="brief-label">Campaign Brief</div>
+            <h2 class="brief-title" id="plan-brief"></h2>
+          </div>
+          <div class="exec-buttons">
+            <button type="button" class="btn-secondary" id="btn-reset-plan">New Brief</button>
+            <button type="button" class="btn-approve" id="btn-approve-plan">Approve Plan</button>
+          </div>
+        </div>
+
+        <div class="metrics-strip">
+          <div class="metric-item">
+            <span class="metric-label">Allocated <em class="sim-tag">Simulated Fees</em></span>
+            <span class="metric-value mono" id="m-spent"></span>
+            <div class="util-track"><div class="util-fill" id="m-util-bar"></div></div>
+            <span class="metric-sub mono" id="m-budget-sub"></span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Expected Reach (p50)</span>
+            <span class="metric-value mono" id="m-views"></span>
+            <span class="metric-sub mono" id="m-range"></span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Blended CPM</span>
+            <span class="metric-value mono" id="m-cpm"></span>
+            <span class="metric-sub" id="m-posts-sub"></span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Trust &amp; Disagreements</span>
+            <span class="metric-value mono" id="m-trust"></span>
+            <span class="metric-sub" id="m-conflicts-sub"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Unified Allocation List (1 unified view, NOT 3 separate agent tabs) -->
+      <section class="section-block">
+        <div class="section-head">
+          <div>
+            <h3 class="section-title">Recommended Creators</h3>
+            <p class="section-sub">Anonymous IDs only · Bars show calibrated 80% range vs. usual baseline marker</p>
+          </div>
+          <div class="mode-pills" id="mode-pills">
+            <button type="button" class="mode-pill" data-cmd="Switch to balanced mode">Balanced</button>
+            <button type="button" class="mode-pill" data-cmd="Skip risky creators and go conservative">Conservative</button>
+            <button type="button" class="mode-pill" data-cmd="Prioritize engagement over pure reach">Engagement</button>
+          </div>
+        </div>
+
+        <div class="creator-list" id="creator-list"></div>
+      </section>
+
+      <!-- Trade-offs & Failure Conditions -->
+      <section class="insights-grid">
+        <div class="insight-panel">
+          <h3 class="section-title">What we gave up</h3>
+          <p class="section-sub">Strong runners-up not picked — tap to run a live swap simulation</p>
+          <div id="given-up-list" class="given-up-list"></div>
+        </div>
+
+        <div class="insight-panel">
+          <h3 class="section-title">What could prove this wrong</h3>
+          <p class="section-sub">Honest risks quantified directly from this plan</p>
+          <ul id="prove-wrong-list" class="prove-wrong-list"></ul>
+        </div>
+      </section>
+
+      <!-- Considered & Skipped (Collapsible) -->
+      <section class="section-block">
+        <details class="skipped-details" id="skipped-details">
+          <summary>
+            <span>Considered &amp; Skipped (<span id="skipped-count">0</span> notable)</span>
+            <span class="summary-hint">Tap to inspect agent-excluded creators</span>
+          </summary>
+          <div class="skipped-list" id="skipped-list"></div>
+        </details>
+      </section>
+
+      <div class="scroll-spacer" aria-hidden="true"></div>
+    </main>
+
+    <!-- Sticky Natural-Language Pushback Dock -->
+    <div class="pushback-dock hidden" id="pushback-dock">
+      <div class="dock-inner">
+        <div class="quick-prompts" id="quick-prompts">
+          <button type="button" class="quick-chip" data-cmd="Cut the budget to ₹6,00,000">Cut budget to ₹6L</button>
+          <button type="button" class="quick-chip" id="chip-why-not">Why not runner-up?</button>
+          <button type="button" class="quick-chip" data-cmd="Skip risky creators and go conservative">Verified only</button>
+          <button type="button" class="quick-chip" data-cmd="Prefer tutorial and review creators">Prefer tutorials</button>
+        </div>
+        <form class="dock-form" id="pushback-form" autocomplete="off">
+          <input
+            type="text"
+            id="pushback-input"
+            placeholder="Push back: “Cut the budget to ₹6,00,000” or “Why not C-0064?”"
+            aria-label="Ask a follow-up or modify the plan"
+            required
+          />
+          <button type="submit" class="btn-primary btn-send" id="btn-send">Send</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Slide-over: Proof & Model Lab -->
+    <div class="drawer-backdrop hidden" id="proof-drawer">
+      <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="proof-title">
+        <div class="drawer-head">
+          <div>
+            <p class="eyebrow">Honest Evaluation · 4 Mandatory Checks</p>
+            <h2 id="proof-title" class="drawer-title">Proof &amp; Model Lab</h2>
+          </div>
+          <button type="button" class="btn-close" id="btn-close-proof" aria-label="Close Proof Lab">×</button>
+        </div>
+        <div class="drawer-body" id="proof-body">
+          <p class="loading-text">Loading validation results…</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Counterfactual "Why not C-0XXX?" -->
+    <div class="drawer-backdrop hidden" id="why-modal">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="why-title">
+        <div class="drawer-head">
+          <div>
+            <p class="eyebrow">Counterfactual Simulation</p>
+            <h2 id="why-title" class="drawer-title">Swap Analysis</h2>
+          </div>
+          <button type="button" class="btn-close" id="btn-close-why" aria-label="Close analysis">×</button>
+        </div>
+        <div class="modal-body" id="why-body"></div>
+      </div>
+    </div>
+
+    <!-- Modal: Approve Plan -->
+    <div class="drawer-backdrop hidden" id="approve-modal">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="approve-title">
+        <div class="drawer-head">
+          <div>
+            <p class="eyebrow">Ready to Execute</p>
+            <h2 id="approve-title" class="drawer-title">Approved Campaign Brief</h2>
+          </div>
+          <button type="button" class="btn-close" id="btn-close-approve" aria-label="Close brief">×</button>
+        </div>
+        <div class="modal-body" id="approve-body"></div>
+      </div>
+    </div>
+
+    <!-- Subtle Toast -->
+    <div class="toast hidden" id="toast" role="status"></div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
