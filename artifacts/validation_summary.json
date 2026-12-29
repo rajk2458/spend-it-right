@@ -1,0 +1,599 @@
+{
+  "check_1_temporal_split": {
+    "n": 2972,
+    "mae_log": 0.5913,
+    "rmse_log": 0.8091,
+    "mdape_pct": 41.91,
+    "spearman_rho": 0.7701,
+    "r2_log": 0.6136
+  },
+  "check_2_baselines": {
+    "global_median": {
+      "n": 2972,
+      "mae_log": 1.0726,
+      "rmse_log": 1.3813,
+      "mdape_pct": 68.41,
+      "spearman_rho": NaN,
+      "r2_log": -0.1261
+    },
+    "creator_recent_med5": {
+      "n": 2972,
+      "mae_log": 0.6127,
+      "rmse_log": 0.8689,
+      "mdape_pct": 40.41,
+      "spearman_rho": 0.747,
+      "r2_log": 0.5544
+    },
+    "creator_recent_mean5": {
+      "n": 2972,
+      "mae_log": 0.5998,
+      "rmse_log": 0.834,
+      "mdape_pct": 40.59,
+      "spearman_rho": 0.7606,
+      "r2_log": 0.5895
+    },
+    "our_lgbm": {
+      "n": 2972,
+      "mae_log": 0.5913,
+      "rmse_log": 0.8091,
+      "mdape_pct": 41.91,
+      "spearman_rho": 0.7701,
+      "r2_log": 0.6136
+    }
+  },
+  "check_2b_llm_baseline_status": "COMPLETE (n=95 of 100 fixed-seed sample)",
+  "subgroups_by_history": {
+    "cold_0": {
+      "n": 17,
+      "recent_med5": {
+        "n": 17,
+        "mae_log": 1.6224,
+        "rmse_log": 1.8686,
+        "mdape_pct": 89.58,
+        "spearman_rho": NaN,
+        "r2_log": -0.0002
+      },
+      "our_lgbm": {
+        "n": 17,
+        "mae_log": 1.4116,
+        "rmse_log": 1.6631,
+        "mdape_pct": 77.18,
+        "spearman_rho": 0.4265,
+        "r2_log": 0.2077
+      }
+    },
+    "low_1_4": {
+      "n": 229,
+      "recent_med5": {
+        "n": 229,
+        "mae_log": 0.7346,
+        "rmse_log": 1.0153,
+        "mdape_pct": 51.64,
+        "spearman_rho": 0.7712,
+        "r2_log": 0.5394
+      },
+      "our_lgbm": {
+        "n": 229,
+        "mae_log": 0.7353,
+        "rmse_log": 0.9236,
+        "mdape_pct": 56.65,
+        "spearman_rho": 0.7983,
+        "r2_log": 0.6188
+      }
+    },
+    "mid_5_14": {
+      "n": 665,
+      "recent_med5": {
+        "n": 665,
+        "mae_log": 0.7166,
+        "rmse_log": 0.9724,
+        "mdape_pct": 48.17,
+        "spearman_rho": 0.7005,
+        "r2_log": 0.5332
+      },
+      "our_lgbm": {
+        "n": 665,
+        "mae_log": 0.6974,
+        "rmse_log": 0.9179,
+        "mdape_pct": 51.18,
+        "spearman_rho": 0.7186,
+        "r2_log": 0.5841
+      }
+    },
+    "high_15_plus": {
+      "n": 2061,
+      "recent_med5": {
+        "n": 2061,
+        "mae_log": 0.5574,
+        "rmse_log": 0.8002,
+        "mdape_pct": 36.82,
+        "spearman_rho": 0.7636,
+        "r2_log": 0.5758
+      },
+      "our_lgbm": {
+        "n": 2061,
+        "mae_log": 0.5343,
+        "rmse_log": 0.7447,
+        "mdape_pct": 37.45,
+        "spearman_rho": 0.7867,
+        "r2_log": 0.6326
+      }
+    }
+  },
+  "category_breakdown": {
+    "Comedy": {
+      "our_lgbm": {
+        "n": 223,
+        "mae_log": 0.5589,
+        "rmse_log": 0.7569,
+        "mdape_pct": 41.78,
+        "spearman_rho": 0.7643,
+        "r2_log": 0.5692
+      },
+      "recent_med5": {
+        "n": 223,
+        "mae_log": 0.6019,
+        "rmse_log": 0.8247,
+        "mdape_pct": 40.49,
+        "spearman_rho": 0.728,
+        "r2_log": 0.4885
+      }
+    },
+    "Education": {
+      "our_lgbm": {
+        "n": 162,
+        "mae_log": 0.3912,
+        "rmse_log": 0.5998,
+        "mdape_pct": 23.67,
+        "spearman_rho": 0.5056,
+        "r2_log": 0.274
+      },
+      "recent_med5": {
+        "n": 162,
+        "mae_log": 0.438,
+        "rmse_log": 0.7201,
+        "mdape_pct": 25.44,
+        "spearman_rho": 0.4353,
+        "r2_log": -0.0467
+      }
+    },
+    "Entertainment": {
+      "our_lgbm": {
+        "n": 1501,
+        "mae_log": 0.5404,
+        "rmse_log": 0.7382,
+        "mdape_pct": 38.67,
+        "spearman_rho": 0.7337,
+        "r2_log": 0.6034
+      },
+      "recent_med5": {
+        "n": 1501,
+        "mae_log": 0.5375,
+        "rmse_log": 0.7557,
+        "mdape_pct": 35.52,
+        "spearman_rho": 0.7284,
+        "r2_log": 0.5843
+      }
+    },
+    "Howto & Style": {
+      "our_lgbm": {
+        "n": 86,
+        "mae_log": 0.5608,
+        "rmse_log": 0.7222,
+        "mdape_pct": 43.99,
+        "spearman_rho": 0.7599,
+        "r2_log": 0.7859
+      },
+      "recent_med5": {
+        "n": 86,
+        "mae_log": 0.613,
+        "rmse_log": 0.7863,
+        "mdape_pct": 47.85,
+        "spearman_rho": 0.7513,
+        "r2_log": 0.7462
+      }
+    },
+    "Music": {
+      "our_lgbm": {
+        "n": 247,
+        "mae_log": 1.0164,
+        "rmse_log": 1.2497,
+        "mdape_pct": 72.04,
+        "spearman_rho": 0.5878,
+        "r2_log": 0.368
+      },
+      "recent_med5": {
+        "n": 247,
+        "mae_log": 1.0687,
+        "rmse_log": 1.3943,
+        "mdape_pct": 69.99,
+        "spearman_rho": 0.5421,
+        "r2_log": 0.2134
+      }
+    },
+    "News & Politics": {
+      "our_lgbm": {
+        "n": 350,
+        "mae_log": 0.6579,
+        "rmse_log": 0.8678,
+        "mdape_pct": 45.9,
+        "spearman_rho": 0.3136,
+        "r2_log": 0.0187
+      },
+      "recent_med5": {
+        "n": 350,
+        "mae_log": 0.7259,
+        "rmse_log": 0.9688,
+        "mdape_pct": 51.55,
+        "spearman_rho": 0.2388,
+        "r2_log": -0.2229
+      }
+    },
+    "People & Blogs": {
+      "our_lgbm": {
+        "n": 160,
+        "mae_log": 0.5257,
+        "rmse_log": 0.6802,
+        "mdape_pct": 40.66,
+        "spearman_rho": 0.7975,
+        "r2_log": 0.6896
+      },
+      "recent_med5": {
+        "n": 160,
+        "mae_log": 0.5319,
+        "rmse_log": 0.7329,
+        "mdape_pct": 36.2,
+        "spearman_rho": 0.7896,
+        "r2_log": 0.6396
+      }
+    }
+  },
+  "top_features": [
+    {
+      "feature": "hist_log_views_mean_5",
+      "gain_pct": 21.25
+    },
+    {
+      "feature": "hist_log_views_med_10",
+      "gain_pct": 15.66
+    },
+    {
+      "feature": "hist_log_views_std_10",
+      "gain_pct": 4.96
+    },
+    {
+      "feature": "hist_log_views_std_5",
+      "gain_pct": 4.63
+    },
+    {
+      "feature": "days_since_prev_post",
+      "gain_pct": 4.46
+    },
+    {
+      "feature": "cat_prev_14d_log_views_med",
+      "gain_pct": 4.46
+    },
+    {
+      "feature": "hist_log_views_med_3",
+      "gain_pct": 4.01
+    },
+    {
+      "feature": "hist_log_views_med_5",
+      "gain_pct": 3.69
+    },
+    {
+      "feature": "title_len",
+      "gain_pct": 3.55
+    },
+    {
+      "feature": "desc_len",
+      "gain_pct": 3.41
+    },
+    {
+      "feature": "title_caps_ratio",
+      "gain_pct": 3.38
+    },
+    {
+      "feature": "hist_like_ratio_med_5",
+      "gain_pct": 3.28
+    }
+  ],
+  "check_3_calibration": {
+    "target_coverage_pct": 80.0,
+    "cqr_q_hat_log": 0.0859,
+    "raw_coverage_pct": 74.23,
+    "raw_median_width_log": 1.554,
+    "cqr_coverage_pct": 79.41,
+    "cqr_median_width_log": 1.726,
+    "by_history": {
+      "cold_0": {
+        "n": 17,
+        "coverage_pct": 70.59,
+        "median_width_log": 3.353,
+        "median_hi_to_lo_ratio": 28.58
+      },
+      "low_1_4": {
+        "n": 229,
+        "coverage_pct": 76.42,
+        "median_width_log": 2.111,
+        "median_hi_to_lo_ratio": 8.26
+      },
+      "mid_5_14": {
+        "n": 665,
+        "coverage_pct": 77.29,
+        "median_width_log": 2.152,
+        "median_hi_to_lo_ratio": 8.6
+      },
+      "high_15_plus": {
+        "n": 2061,
+        "coverage_pct": 80.49,
+        "median_width_log": 1.546,
+        "median_hi_to_lo_ratio": 4.69
+      }
+    }
+  },
+  "check_4_backtest_main": {
+    "budget_inr": 1000000,
+    "eligible_creators_with_future_post": 375,
+    "our_model": {
+      "strategy": "Spend It Right (LightGBM / Price)",
+      "creators_picked": 39,
+      "spent_inr": 990000,
+      "utilization_pct": 99.0,
+      "realized_views": 14634096,
+      "realized_engagements": 137758,
+      "realized_cpm_inr": 67.65,
+      "predicted_views_mid": 10941318,
+      "predicted_views_80_lo": 2785382,
+      "predicted_views_80_hi": 38902575,
+      "sample_picks": [
+        {
+          "creator_id": "C-0325",
+          "category": "Entertainment",
+          "price_inr": 15000,
+          "pred_mid_views": 326906,
+          "actual_views": 323905
+        },
+        {
+          "creator_id": "C-0118",
+          "category": "Film & Animation",
+          "price_inr": 20000,
+          "pred_mid_views": 421525,
+          "actual_views": 4941744
+        },
+        {
+          "creator_id": "C-0559",
+          "category": "News & Politics",
+          "price_inr": 15000,
+          "pred_mid_views": 305452,
+          "actual_views": 557690
+        },
+        {
+          "creator_id": "C-0326",
+          "category": "Entertainment",
+          "price_inr": 15000,
+          "pred_mid_views": 207478,
+          "actual_views": 123653
+        },
+        {
+          "creator_id": "C-0683",
+          "category": "Entertainment",
+          "price_inr": 20000,
+          "pred_mid_views": 273492,
+          "actual_views": 382848
+        },
+        {
+          "creator_id": "C-0370",
+          "category": "News & Politics",
+          "price_inr": 20000,
+          "pred_mid_views": 272718,
+          "actual_views": 914310
+        }
+      ]
+    },
+    "naive_biggest": {
+      "strategy": "Biggest Creators (Pre-T_today Total Views)",
+      "creators_picked": 5,
+      "spent_inr": 1000000,
+      "utilization_pct": 100.0,
+      "realized_views": 6405997,
+      "realized_engagements": 89282,
+      "realized_cpm_inr": 156.1,
+      "predicted_views_mid": 3775612,
+      "predicted_views_80_lo": 1524146,
+      "predicted_views_80_hi": 12115556,
+      "sample_picks": [
+        {
+          "creator_id": "C-0295",
+          "category": "Entertainment",
+          "price_inr": 345000,
+          "pred_mid_views": 1333351,
+          "actual_views": 1191463
+        },
+        {
+          "creator_id": "C-0009",
+          "category": "Howto & Style",
+          "price_inr": 255000,
+          "pred_mid_views": 1113086,
+          "actual_views": 2115112
+        },
+        {
+          "creator_id": "C-0134",
+          "category": "People & Blogs",
+          "price_inr": 330000,
+          "pred_mid_views": 775937,
+          "actual_views": 2338579
+        },
+        {
+          "creator_id": "C-0135",
+          "category": "Comedy",
+          "price_inr": 55000,
+          "pred_mid_views": 247786,
+          "actual_views": 203153
+        },
+        {
+          "creator_id": "C-0559",
+          "category": "News & Politics",
+          "price_inr": 15000,
+          "pred_mid_views": 305452,
+          "actual_views": 557690
+        }
+      ]
+    },
+    "naive_med_views": {
+      "strategy": "Highest Median Views Creators",
+      "creators_picked": 2,
+      "spent_inr": 1000000,
+      "utilization_pct": 100.0,
+      "realized_views": 6565389,
+      "realized_engagements": 59356,
+      "realized_cpm_inr": 152.31,
+      "predicted_views_mid": 2636791,
+      "predicted_views_80_lo": 553737,
+      "predicted_views_80_hi": 8078106,
+      "sample_picks": [
+        {
+          "creator_id": "C-0170",
+          "category": "Entertainment",
+          "price_inr": 900000,
+          "pred_mid_views": 2306635,
+          "actual_views": 4389486
+        },
+        {
+          "creator_id": "C-0101",
+          "category": "Entertainment",
+          "price_inr": 100000,
+          "pred_mid_views": 330156,
+          "actual_views": 2175903
+        }
+      ]
+    }
+  },
+  "check_4_backtest_sensitivity_flat_cpm": {
+    "budget_inr": 1000000,
+    "our_model_flat_cpm": {
+      "strategy": "Spend It Right (Flat \u20b9220 CPM)",
+      "creators_picked": 39,
+      "spent_inr": 1000000,
+      "utilization_pct": 100.0,
+      "realized_views": 16050003,
+      "realized_engagements": 198288,
+      "realized_cpm_inr": 62.31,
+      "predicted_views_mid": 10493865,
+      "predicted_views_80_lo": 3118138,
+      "predicted_views_80_hi": 34336901,
+      "sample_picks": [
+        {
+          "creator_id": "C-0118",
+          "category": "Film & Animation",
+          "price_inr": 15000,
+          "pred_mid_views": 421525,
+          "actual_views": 4941744
+        },
+        {
+          "creator_id": "C-0325",
+          "category": "Entertainment",
+          "price_inr": 15000,
+          "pred_mid_views": 326906,
+          "actual_views": 323905
+        },
+        {
+          "creator_id": "C-0559",
+          "category": "News & Politics",
+          "price_inr": 15000,
+          "pred_mid_views": 305452,
+          "actual_views": 557690
+        },
+        {
+          "creator_id": "C-0683",
+          "category": "Entertainment",
+          "price_inr": 20000,
+          "pred_mid_views": 273492,
+          "actual_views": 382848
+        },
+        {
+          "creator_id": "C-0348",
+          "category": "News & Politics",
+          "price_inr": 15000,
+          "pred_mid_views": 203109,
+          "actual_views": 357021
+        },
+        {
+          "creator_id": "C-0588",
+          "category": "News & Politics",
+          "price_inr": 15000,
+          "pred_mid_views": 202904,
+          "actual_views": 122832
+        }
+      ]
+    },
+    "naive_biggest_flat_cpm": {
+      "strategy": "Biggest Creators (Flat \u20b9220 CPM)",
+      "creators_picked": 4,
+      "spent_inr": 995000,
+      "utilization_pct": 99.5,
+      "realized_views": 10586898,
+      "realized_engagements": 127280,
+      "realized_cpm_inr": 93.98,
+      "predicted_views_mid": 3643899,
+      "predicted_views_80_lo": 1431202,
+      "predicted_views_80_hi": 10909644,
+      "sample_picks": [
+        {
+          "creator_id": "C-0295",
+          "category": "Entertainment",
+          "price_inr": 375000,
+          "pred_mid_views": 1333351,
+          "actual_views": 1191463
+        },
+        {
+          "creator_id": "C-0009",
+          "category": "Howto & Style",
+          "price_inr": 290000,
+          "pred_mid_views": 1113086,
+          "actual_views": 2115112
+        },
+        {
+          "creator_id": "C-0134",
+          "category": "People & Blogs",
+          "price_inr": 315000,
+          "pred_mid_views": 775937,
+          "actual_views": 2338579
+        },
+        {
+          "creator_id": "C-0118",
+          "category": "Film & Animation",
+          "price_inr": 15000,
+          "pred_mid_views": 421525,
+          "actual_views": 4941744
+        }
+      ]
+    }
+  },
+  "check_2b_llm_baseline": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-120b",
+    "sample_size": 95,
+    "llm_zero_shot": {
+      "n": 95,
+      "mae_log": 0.5432,
+      "rmse_log": 0.6867,
+      "mdape_pct": 45.92,
+      "spearman_rho": 0.7964
+    },
+    "creator_recent_med5": {
+      "n": 95,
+      "mae_log": 0.5347,
+      "rmse_log": 0.6897,
+      "mdape_pct": 41.51,
+      "spearman_rho": 0.7884
+    },
+    "our_lgbm": {
+      "n": 95,
+      "mae_log": 0.542,
+      "rmse_log": 0.6923,
+      "mdape_pct": 42.97,
+      "spearman_rho": 0.7647
+    }
+  }
+}
