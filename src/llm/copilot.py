@@ -54,22 +54,24 @@ def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> d
     if current_plan and cid and any(k in low for k in ["why not", "what about", "instead of", "swap", "consider", "why skip", "why wasn't", "why did you skip"]):
         return {"action": "ask_why_not", "target_creator_id": cid}
 
-    # 2) Drop / Exclude specific creator
-    if current_plan and cid and any(k in low for k in ["drop", "remove", "exclude", "ban", "skip", "kick"]):
-        return {"action": "override_constraint", "exclude_creator": cid}
-
-    # 3) Pin / Force-include specific creator
-    if current_plan and cid and any(k in low for k in ["pin", "include", "keep", "add", "force", "use"]):
-        return {"action": "override_constraint", "pin_creator": cid}
-
-    # 4) Modify budget on existing plan
-    if current_plan and budget is not None and any(k in low for k in ["cut", "reduce", "lower", "increase", "raise", "set budget", "change budget", "budget to", "make it", "shrink", "expand"]):
-        return {"action": "modify_budget", "budget_inr": max(50_000, min(budget, 5_000_000))}
-
-    # 5) Objective / Risk / Format tweaks on existing plan
+    # 2) Follow-up updates on an existing plan — collect ALL constraints in one pass
+    #    so compound requests like "Exclude C-0173 and focus on engagement" or
+    #    "Cut budget to 3.5 lakh and prefer tutorials" apply every clause.
     if current_plan:
         updates: dict[str, Any] = {}
-        if any(k in low for k in ["safe", "conservative", "no risk", "verified only", "skip risky", "exclude risky", "trust only"]):
+        is_budget_mod = budget is not None and (
+            any(k in low for k in ["cut", "reduce", "lower", "increase", "raise", "set budget", "change budget", "budget to", "make it", "shrink", "expand"])
+            or len(low.split()) <= 10
+        )
+        if is_budget_mod:
+            updates["budget_inr"] = max(50_000, min(budget, 5_000_000))
+
+        if cid and any(k in low for k in ["drop", "remove", "exclude", "ban", "skip", "kick"]):
+            updates["exclude_creator"] = cid
+        elif cid and any(k in low for k in ["pin", "include", "keep", "add", "force", "use"]):
+            updates["pin_creator"] = cid
+
+        if any(k in low for k in ["safe", "super safe", "conservative", "low risk", "no risk", "verified only", "skip risky", "exclude risky", "trust only"]):
             updates["risk_mode"] = "conservative"
         elif any(k in low for k in ["experimental", "aggressive", "high upside", "risky okay", "more risk"]):
             updates["risk_mode"] = "experimental"
@@ -81,39 +83,53 @@ def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> d
         elif any(k in low for k in ["max reach", "maximum views", "more views", "pure reach", "reach"]):
             updates["objective"] = "reach"
 
-        if any(k in low for k in ["tutorial", "review", "how to", "evergreen"]):
+        if any(k in low for k in ["tutorial", "review", "how to", "how-to", "evergreen"]):
             updates["prefer_tutorial"] = True
 
         avoid_m = AVOID_RE.search(message)
         if avoid_m and not cid and "risky" not in avoid_m.group(1).lower():
-            term = avoid_m.group(1).strip()
-            if term.lower() not in {"forms", "filters", "risk", "risky"}:
+            term = re.sub(r"\s+(?:channels?|creators?|videos?|content)$", "", avoid_m.group(1).strip(), flags=re.IGNORECASE)
+            if term and term.lower() not in {"forms", "filters", "risk", "risky"}:
                 updates["avoid_term"] = term
 
-        if budget is not None and len(low.split()) <= 10:
-            updates["budget_inr"] = max(50_000, min(budget, 5_000_000))
-
         if updates:
+            if set(updates.keys()) == {"budget_inr"}:
+                return {"action": "modify_budget", "budget_inr": updates["budget_inr"]}
             return {"action": "override_constraint", **updates}
 
-    # 6) Check if initial brief is too vague (ask 1 concise clarifying question ONLY if helpful)
-    if not current_plan and len(low.split()) <= 4 and budget is None and not any(k in low for k in ["sunscreen", "skin", "phone", "tech", "fitness", "food", "fashion", "college", "music"]):
+    # 3) Check if initial brief is too vague (ask 1 concise clarifying question ONLY if helpful)
+    domain_hints = [
+        "sunscreen", "skin", "serum", "cream", "beauty", "makeup",
+        "phone", "tech", "laptop", "gadget", "app", "saas", "software",
+        "fitness", "gym", "protein", "whey", "snack", "food", "drink", "coffee",
+        "fashion", "shoe", "watch", "college", "student", "gaming", "music", "book", "course",
+    ]
+    is_generic_vague = (
+        not current_plan
+        and budget is None
+        and not any(k in low for k in domain_hints)
+        and (
+            len(low.split()) <= 6
+            or any(p in low for p in ["help me plan", "plan a campaign", "need influencers", "build a plan", "what should i do"])
+        )
+    )
+    if is_generic_vague:
         return {
             "action": "clarify",
             "question": "Tell me two quick things so I can build the plan: what product/audience are you targeting, and what's your approximate budget (e.g., ₹10 lakh)?",
         }
 
-    # 7) Create new plan
+    # 4) Create new plan
     avoid_terms = []
     avoid_m = AVOID_RE.search(message)
     if avoid_m:
-        t = avoid_m.group(1).strip()
-        if t.lower() not in {"forms", "filters", "risky"}:
+        t = re.sub(r"\s+(?:channels?|creators?|videos?|content)$", "", avoid_m.group(1).strip(), flags=re.IGNORECASE)
+        if t and t.lower() not in {"forms", "filters", "risky", "risk"}:
             avoid_terms.append(t)
 
-    objective = "engagement" if "engagement" in low else ("reach" if "max reach" in low else "balanced")
-    risk_mode = "conservative" if any(k in low for k in ["conservative", "safe only", "verified only"]) else "balanced"
-    prefer_tut = any(k in low for k in ["tutorial", "review", "how-to", "how to"])
+    objective = "engagement" if any(k in low for k in ["engagement", "comments", "likes", "interactive"]) else ("reach" if any(k in low for k in ["max reach", "maximum views", "pure reach"]) else "balanced")
+    risk_mode = "conservative" if any(k in low for k in ["conservative", "super safe", "stay safe", "very safe", "safe only", "low risk", "no risk", "verified only"]) else ("experimental" if any(k in low for k in ["experimental", "aggressive", "high upside"]) else "balanced")
+    prefer_tut = any(k in low for k in ["tutorial", "review", "how-to", "how to", "evergreen"])
 
     return {
         "action": "create_plan",
