@@ -1,5 +1,6 @@
 # Spend It Right — AI-Native Creator Campaign Co-Pilot
 
+
 **EnCode (Code to Innovate) · UDGAM '27 (E-Cell IIT Guwahati) × Live2.ai**
 
 Instead of searching databases, setting filters, and guessing, a brand manager states a plain-English goal and budget (e.g., *"We are launching a sunscreen for college students and we have ₹10 lakh."*). **Spend It Right** turns that sentence into a calibrated, audited spending plan — explaining **who to back, how much to spend, what to expect (with honest 80% ranges), what was given up, and what could prove it wrong** — and adapts live when the manager pushes back (*"Why not C-0556?"* or *"Cut the budget to ₹6,00,000"*).
