@@ -1,0 +1,142 @@
+{
+  "P-30515": {
+    "pred": 6500,
+    "actual": 20822,
+    "model_pred": 6248,
+    "recent_med5": 6000,
+    "fmt_med5": 6000
+  },
+  "P-27993": {
+    "pred": 560000,
+    "actual": 787229,
+    "model_pred": 584102,
+    "recent_med5": 191264,
+    "fmt_med5": 533620
+  },
+  "P-30874": {
+    "pred": 3378,
+    "actual": 2224,
+    "model_pred": 4470,
+    "recent_med5": 3378,
+    "fmt_med5": 3378
+  },
+  "P-26945": {
+    "pred": 93522,
+    "actual": 35771,
+    "model_pred": 83536,
+    "recent_med5": 89069,
+    "fmt_med5": 89069
+  },
+  "P-28875": {
+    "pred": 68,
+    "actual": 757,
+    "model_pred": 334,
+    "recent_med5": 44,
+    "fmt_med5": 44
+  },
+  "P-25890": {
+    "pred": 38215,
+    "actual": 19217,
+    "model_pred": 22291,
+    "recent_med5": 36972,
+    "fmt_med5": 36972
+  },
+  "P-29561": {
+    "pred": 1343886,
+    "actual": 206999,
+    "model_pred": 1045233,
+    "recent_med5": 1343886,
+    "fmt_med5": 1343886
+  },
+  "P-27104": {
+    "pred": 29800,
+    "actual": 83050,
+    "model_pred": 29064,
+    "recent_med5": 28482,
+    "fmt_med5": 28482
+  },
+  "P-27792": {
+    "pred": 19200,
+    "actual": 9830,
+    "model_pred": 17760,
+    "recent_med5": 12416,
+    "fmt_med5": 17663
+  },
+  "P-27182": {
+    "pred": 2600,
+    "actual": 3583,
+    "model_pred": 1739,
+    "recent_med5": 2302,
+    "fmt_med5": 2581
+  },
+  "P-27867": {
+    "pred": 1480000,
+    "actual": 1137231,
+    "model_pred": 1248153,
+    "recent_med5": 1471689,
+    "fmt_med5": 1471689
+  },
+  "P-27586": {
+    "pred": 7200,
+    "actual": 8731,
+    "model_pred": 9477,
+    "recent_med5": 6546,
+    "fmt_med5": 6546
+  },
+  "P-25826": {
+    "pred": 8600,
+    "actual": 78,
+    "model_pred": 18074,
+    "recent_med5": 8184,
+    "fmt_med5": 8184
+  },
+  "P-29866": {
+    "pred": 10200,
+    "actual": 8769,
+    "model_pred": 12049,
+    "recent_med5": 9716,
+    "fmt_med5": 9716
+  },
+  "P-28098": {
+    "pred": 210000,
+    "actual": 133295,
+    "model_pred": 143450,
+    "recent_med5": 202208,
+    "fmt_med5": 202208
+  },
+  "P-25946": {
+    "pred": 1350000,
+    "actual": 582063,
+    "model_pred": 613883,
+    "recent_med5": 1318362,
+    "fmt_med5": 1318362
+  },
+  "P-25944": {
+    "pred": 720,
+    "actual": 292,
+    "model_pred": 2462,
+    "recent_med5": 638,
+    "fmt_med5": 638
+  },
+  "P-28969": {
+    "pred": 17845,
+    "actual": 49574,
+    "model_pred": 16800,
+    "recent_med5": 17003,
+    "fmt_med5": 17003
+  },
+  "P-26133": {
+    "pred": 147104,
+    "actual": 83195,
+    "model_pred": 105476,
+    "recent_med5": 147104,
+    "fmt_med5": 147104
+  },
+  "P-29855": {
+    "pred": 2100000,
+    "actual": 1351420,
+    "model_pred": 1938660,
+    "recent_med5": 2071102,
+    "fmt_med5": 2071102
+  }
+}

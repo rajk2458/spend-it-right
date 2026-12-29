@@ -1,0 +1,91 @@
+{
+  "dataset": "2024-2026 Indian YouTube + Shorts",
+  "t_today": "2026-11-13",
+  "budget_inr": 1000000,
+  "max_creators_cap": 15,
+  "portfolio_capped_ablation": [
+    {
+      "strategy": "Biggest Creators",
+      "creators_picked": 4,
+      "spent_inr": 995000,
+      "realized_views": 2057398,
+      "realized_cpm_inr": 483.62,
+      "pred_to_realized_ratio": 1.641,
+      "needs_review_spend_pct": 1.0,
+      "needs_review_budget_pct": 1.0,
+      "core_adj_fit_spend_pct": 13.6
+    },
+    {
+      "strategy": "Recent Med-5 / Price",
+      "creators_picked": 15,
+      "spent_inr": 320000,
+      "realized_views": 10739376,
+      "realized_cpm_inr": 29.8,
+      "pred_to_realized_ratio": 0.429,
+      "needs_review_spend_pct": 20.3,
+      "needs_review_budget_pct": 6.5,
+      "core_adj_fit_spend_pct": 95.3
+    },
+    {
+      "strategy": "LightGBM Only",
+      "creators_picked": 15,
+      "spent_inr": 285000,
+      "realized_views": 15032841,
+      "realized_cpm_inr": 18.96,
+      "pred_to_realized_ratio": 0.306,
+      "needs_review_spend_pct": 26.3,
+      "needs_review_budget_pct": 7.5,
+      "core_adj_fit_spend_pct": 68.4
+    },
+    {
+      "strategy": "LGBM + Trend Scout",
+      "creators_picked": 15,
+      "spent_inr": 285000,
+      "realized_views": 15032841,
+      "realized_cpm_inr": 18.96,
+      "pred_to_realized_ratio": 0.306,
+      "needs_review_spend_pct": 26.3,
+      "needs_review_budget_pct": 7.5,
+      "core_adj_fit_spend_pct": 68.4
+    },
+    {
+      "strategy": "LGBM + Auditor",
+      "creators_picked": 15,
+      "spent_inr": 380000,
+      "realized_views": 16064994,
+      "realized_cpm_inr": 23.65,
+      "pred_to_realized_ratio": 0.333,
+      "needs_review_spend_pct": 6.6,
+      "needs_review_budget_pct": 2.5,
+      "core_adj_fit_spend_pct": 73.7
+    },
+    {
+      "strategy": "Full Stack (Reach)",
+      "creators_picked": 15,
+      "spent_inr": 370000,
+      "realized_views": 15342541,
+      "realized_cpm_inr": 24.12,
+      "pred_to_realized_ratio": 0.342,
+      "needs_review_spend_pct": 6.8,
+      "needs_review_budget_pct": 2.5,
+      "core_adj_fit_spend_pct": 79.7
+    },
+    {
+      "strategy": "Full Stack (Brand-Fit)",
+      "creators_picked": 15,
+      "spent_inr": 340000,
+      "realized_views": 13422723,
+      "realized_cpm_inr": 25.33,
+      "pred_to_realized_ratio": 0.33,
+      "needs_review_spend_pct": 2.9,
+      "needs_review_budget_pct": 1.0,
+      "core_adj_fit_spend_pct": 100.0
+    }
+  ],
+  "mean_vs_median_bias_audit": {
+    "n_creators": 230,
+    "median_log_residual": 0.0935,
+    "duan_smearing_mean_multiplier": 2.307,
+    "q50_sum_over_actual_ratio": 0.984
+  }
+}

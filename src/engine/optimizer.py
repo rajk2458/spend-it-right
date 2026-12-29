@@ -177,6 +177,10 @@ class CampaignPlanner:
                 "prev_post_count": intel["prev_post_count"],
                 "tutorial_post_count": intel["tutorial_post_count"],
                 "is_tutorial_creator": intel["is_tutorial_creator"],
+                "primary_format": intel.get("primary_format", "Long-form"),
+                "short_share_pct": intel.get("short_share_pct", 0.0),
+                "mondrian_group": intel.get("mondrian_group", "global"),
+                "q_hat_applied": intel.get("q_hat_applied", 0.0),
                 "trend_status": trend["status"],
                 "trend_multiplier": t_mult,
                 "trend_driver": trend["driver"],
@@ -255,9 +259,17 @@ class CampaignPlanner:
                         continue
                     cur_p = chosen_posts.get(cid, 0)
                     max_p = r["max_posts"]
+                    if allow_relaxed and r["audit_status"] != "Needs Review":
+                        if r["audit_status"] == "Verified" and max_p >= 2:
+                            if r.get("primary_format", "").startswith("Short") and price <= budget_inr * 0.08:
+                                max_p = max(max_p, 4)
+                            else:
+                                max_p = max(max_p, 3)
+                        elif r["audit_status"] == "Minor Check" and max_p >= 2:
+                            max_p = max(max_p, 2)
                     if cur_p >= max_p:
                         continue
-                    cap_limit = max_creators + (3 if allow_relaxed else 0)
+                    cap_limit = max_creators + (8 if allow_relaxed else 0)
                     if cur_p == 0 and len(chosen_posts) >= cap_limit:
                         continue
 

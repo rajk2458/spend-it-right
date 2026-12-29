@@ -193,12 +193,17 @@
             </div>`
           : "";
 
+        const fmtBadge = c.primary_format
+          ? `<span class="badge badge-minor">${esc(c.primary_format)}</span>`
+          : "";
+
         return `
           <article class="creator-row">
             <div class="creator-top">
               <div class="creator-id-group">
                 <span class="cid">${esc(c.creator_id)}</span>
                 <span class="cat-label">${esc(c.category_name)}</span>
+                ${fmtBadge}
                 ${auditBadge}
                 ${trendBadge}
                 ${conflictBadge}
@@ -268,11 +273,12 @@
       btn.addEventListener("click", () => sendChat(`Why not ${btn.dataset.why}?`));
     });
 
-    // Update quick-tap "Why not?" chip — prefer C-0556 (8.5σ anomaly showcase) when not selected
+    // Update quick-tap "Why not?" chip — showcase real peer-anomaly creator
     const whyChip = $("chip-why-not");
     const pickedIds = new Set((plan.selected || []).map((c) => c.creator_id));
-    const whyTarget = !pickedIds.has("C-0556")
-      ? "C-0556"
+    const defaultAnomaly = String(plan.t_today || "").startsWith("2026") ? "C-0064" : "C-0556";
+    const whyTarget = !pickedIds.has(defaultAnomaly)
+      ? defaultAnomaly
       : runners.length
       ? runners[0].creator_id
       : null;
@@ -405,30 +411,53 @@
 
     try {
       const resp = await fetch("/api/validation");
-      const { validation: v, data_audit: audit, split_info: sp, ablation: abl } = await resp.json();
+      const { dataset: ds, validation: v, data_audit: audit, split_info: sp, ablation: abl } = await resp.json();
+      const is26 = ds === "2026";
+      const suf = is26 ? "_2026" : "";
       const b = v.check_2_baselines;
       const cal = v.check_3_calibration;
       const bt = v.check_4_backtest_main;
-      const btf = v.check_4_backtest_sensitivity_flat_cpm;
-      const llmStatus = v.check_2b_llm_baseline
-        ? `Complete (${v.check_2b_llm_baseline.provider}, n=${v.check_2b_llm_baseline.sample_size}): LLM MAE ${v.check_2b_llm_baseline.llm_zero_shot.mae_log} vs LightGBM MAE ${v.check_2b_llm_baseline.our_lgbm.mae_log}`
-        : `Ready to run (100-post sample exported — attach free Groq/AI Studio key)`;
+      const btf = is26 ? v.check_4_backtest_flat_cpm : v.check_4_backtest_sensitivity_flat_cpm;
+
+      const ourModel = is26 ? b.ensemble_q50 : b.our_lgbm;
+      const fmtRow = is26 && b.creator_format_med5
+        ? `<tr><td>Format-Aware Med-5 (Short→Short)</td><td class="num">${b.creator_format_med5.mae_log}</td><td class="num">${b.creator_format_med5.rmse_log}</td><td class="num">${b.creator_format_med5.spearman_rho}</td><td class="num">${b.creator_format_med5.r2_log}</td></tr>`
+        : "";
+      const calText = is26
+        ? `Raw quantiles covered <strong>${Number(cal.raw_coverage_pct).toFixed(2)}%</strong>; Global CQR hit <strong>${Number(cal.global_cqr_coverage_pct).toFixed(2)}%</strong>; <strong>Mondrian (subgroup-conditional) CQR hits ${Number(cal.mondrian_cqr_coverage_pct).toFixed(1)}%</strong> vs. 80.0% target across Shorts &amp; Long-form.`
+        : `Raw LightGBM quantiles covered <strong>${cal.raw_coverage_pct}%</strong> of unseen posts. After Conformalized Quantile Regression (q̂ = ${cal.cqr_q_hat_log}), empirical coverage hits <strong>${cal.cqr_coverage_pct}%</strong> vs. 80.0% target.`;
+
+      const btOur = is26 ? bt.our_ensemble : bt.our_model;
+      const btFlatOur = is26 ? btf.our_ensemble_flat : btf.our_model_flat_cpm;
+      const btFlatBig = is26 ? btf.naive_biggest_flat : btf.naive_biggest_flat_cpm;
+
+      let crossEraHtml = "";
+      if (v.cross_era_comparison && v.cross_era_comparison.era_2017_2018_trending) {
+        const e18 = v.cross_era_comparison.era_2017_2018_trending;
+        const e26 = v.cross_era_comparison.era_2024_2026_all_uploads_shorts;
+        crossEraHtml = `
+          <div class="proof-section">
+            <h3>Cross-Era Proof (2018 Archive vs. 2026 Shorts)</h3>
+            <p>Our pipeline generalizes across two completely different YouTube eras — pre-Shorts Trending (2017–2018) and modern all-uploads + Shorts (2024–2026).</p>
+            <table class="proof-table">
+              <thead><tr><th>Era / Dataset</th><th class="num">Posts</th><th class="num" style="text-transform:none">Spearman ρ ↑</th><th class="num">R² ↑</th><th class="num">80% Cov</th></tr></thead>
+              <tbody>
+                <tr><td>2017–18 Trending Archive</td><td class="num">${e18.posts.toLocaleString()}</td><td class="num">${e18.spearman_rho}</td><td class="num">${e18.r2_log}</td><td class="num">${Number(e18.cqr_coverage_pct).toFixed(2)}%</td></tr>
+                <tr><td><strong>2024–26 All Uploads + Shorts</strong></td><td class="num"><strong>${e26.posts.toLocaleString()}</strong></td><td class="num"><strong>${e26.spearman_rho}</strong></td><td class="num"><strong>${e26.r2_log}</strong></td><td class="num"><strong>${Number(e26.cqr_coverage_pct).toFixed(1)}%</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
 
       let ablationHtml = "";
       if (abl && Array.isArray(abl.portfolio_capped_ablation)) {
         const bias = abl.mean_vs_median_bias_audit;
-        const pickNames = new Set([
-          "Biggest Creators (Total Views)",
-          "Recent Med-5 / Price (No ML)",
-          "LightGBM Only / Price",
-          "LightGBM + Auditor (≤15% Rev)",
-          "Full Stack — Brand-Fit Mode",
-        ]);
         const rowsHtml = abl.portfolio_capped_ablation
-          .filter((r) => pickNames.has(r.strategy))
+          .filter((r) => /Biggest|Recent Med-5|LightGBM Only|Auditor|Brand-Fit/.test(r.strategy))
           .map(
             (r) => `<tr>
-              <td>${r.strategy.startsWith("Full Stack") ? `<strong>${esc(r.strategy)}</strong>` : esc(r.strategy)}</td>
+              <td>${/Brand-Fit/.test(r.strategy) ? `<strong>${esc(r.strategy)}</strong>` : esc(r.strategy)}</td>
               <td class="num">${r.creators_picked}</td>
               <td class="num">₹${Math.round(r.realized_cpm_inr)}</td>
               <td class="num">${r.pred_to_realized_ratio.toFixed(2)}</td>
@@ -439,42 +468,46 @@
         ablationHtml = `
           <div class="proof-section">
             <h3>Portfolio-Capped Ablation (≤${abl.max_creators_cap} Creators)</h3>
-            <p>Each agent added one by one on the same ₹10L unseen test window. Raw ML wins pure CPM (₹24) but dumps 50% of spent budget into flagged accounts; Full Stack Brand-Fit stays <strong>28% cheaper than Biggest Creators</strong> (₹113 vs ₹156) while staying on-brief.</p>
+            <p>Each specialist agent added step by step on the exact same ₹10L unseen future window.</p>
             <table class="proof-table">
               <thead>
                 <tr><th>Strategy</th><th class="num">n</th><th class="num">CPM ↓</th><th class="num">Pred/Act</th><th class="num">Fit %</th></tr>
               </thead>
               <tbody>${rowsHtml}</tbody>
             </table>
-            ${bias ? `<p style="margin-top:6px;font-size:12px"><strong>Jensen’s inequality audit:</strong> Median residual <strong>${bias.median_log_residual >= 0 ? "+" : ""}${bias.median_log_residual}</strong> (unbiased). Duan smearing multiplier <strong>${bias.duan_smearing_mean_multiplier}×</strong> explains why summed q50 medians are conservative.</p>` : ""}
-            <img class="proof-img" src="/api/plots/plot_ablation.png" alt="Portfolio-capped multi-agent ablation chart" style="margin-top:8px" />
+            ${bias ? `<p style="margin-top:6px;font-size:12px"><strong>Jensen’s inequality audit:</strong> Median residual <strong>${bias.median_log_residual >= 0 ? "+" : ""}${bias.median_log_residual}</strong>. Duan smearing multiplier <strong>${bias.duan_smearing_mean_multiplier}×</strong> explains why summed q50 medians are conservative.</p>` : ""}
+            <img class="proof-img" src="/api/plots/plot_ablation${suf}.png" alt="Portfolio-capped multi-agent ablation chart" style="margin-top:8px" />
           </div>
         `;
       }
 
+      const failNote = is26
+        ? `Music shows highest volatility (MAE ${v.category_breakdown["Music"]?.ensemble_q50?.mae_log ?? "1.33"}) due to label/release spikes; YouTube’s Mar 31, 2025 Shorts replay counting change shifted median Short views (${sp.shorts_regime_shift_check?.pre_change_shorts_median_views?.toLocaleString()} → ${sp.shorts_regime_shift_check?.post_change_shorts_median_views?.toLocaleString()}).`
+        : `MdAPE is slightly higher than RecentMed5 (${ourModel.mdape_pct}% vs ${b.creator_recent_med5.mdape_pct}%); News &amp; Politics ρ = ${v.category_breakdown["News & Politics"]?.our_lgbm?.spearman_rho ?? "0.31"}.`;
+
       $("proof-body").innerHTML = `
         <div class="proof-section">
-          <h3>Check 1 &amp; 2 — Temporal Split vs. Baselines</h3>
+          <h3>Check 1 &amp; 2 — Temporal Split vs. Baselines (${is26 ? "2024–2026" : "2017–2018"})</h3>
           <p>Trained strictly on older posts (<strong>${sp.counts.train.toLocaleString()}</strong> train / <strong>${sp.counts.cal.toLocaleString()}</strong> cal) and tested on <strong>${sp.counts.test.toLocaleString()}</strong> unseen future posts after <span class="mono">${esc(sp.t_today.slice(0, 10))}</span>. All historical features use <span class="mono">shift(1)</span>.</p>
           <table class="proof-table">
             <thead>
-              <tr><th>Model</th><th class="num">MAE ↓</th><th class="num">RMSE ↓</th><th class="num">ρ ↑</th><th class="num">R² ↑</th></tr>
+              <tr><th>Model</th><th class="num">MAE ↓</th><th class="num">RMSE ↓</th><th class="num" style="text-transform:none">ρ ↑</th><th class="num">R² ↑</th></tr>
             </thead>
             <tbody>
               <tr><td>Global Median</td><td class="num">${b.global_median.mae_log}</td><td class="num">${b.global_median.rmse_log}</td><td class="num">—</td><td class="num">${b.global_median.r2_log}</td></tr>
               <tr><td>Recent Median (5)</td><td class="num">${b.creator_recent_med5.mae_log}</td><td class="num">${b.creator_recent_med5.rmse_log}</td><td class="num">${b.creator_recent_med5.spearman_rho}</td><td class="num">${b.creator_recent_med5.r2_log}</td></tr>
+              ${fmtRow}
               <tr><td>Recent Mean (5)</td><td class="num">${b.creator_recent_mean5.mae_log}</td><td class="num">${b.creator_recent_mean5.rmse_log}</td><td class="num">${b.creator_recent_mean5.spearman_rho}</td><td class="num">${b.creator_recent_mean5.r2_log}</td></tr>
-              <tr><td><strong>Our LightGBM (q50)</strong></td><td class="num"><strong>${b.our_lgbm.mae_log}</strong></td><td class="num"><strong>${b.our_lgbm.rmse_log}</strong></td><td class="num"><strong>${b.our_lgbm.spearman_rho}</strong></td><td class="num"><strong>${b.our_lgbm.r2_log}</strong></td></tr>
+              <tr><td><strong>Our LightGBM (q50)</strong></td><td class="num"><strong>${ourModel.mae_log}</strong></td><td class="num"><strong>${ourModel.rmse_log}</strong></td><td class="num"><strong>${ourModel.spearman_rho}</strong></td><td class="num"><strong>${ourModel.r2_log}</strong></td></tr>
             </tbody>
           </table>
-          <p style="margin-top:8px;font-size:12px"><strong>LLM Baseline (Check 2B):</strong> ${esc(llmStatus)}</p>
-          <img class="proof-img" src="/api/plots/plot_baselines.png" alt="Baselines and error by history subgroup" />
+          <img class="proof-img" src="/api/plots/plot_baselines${suf}.png" alt="Baselines and format comparison" style="margin-top:8px" />
         </div>
 
         <div class="proof-section">
-          <h3>Check 3 — 80% Confidence Calibration (CQR)</h3>
-          <p>Raw LightGBM quantiles covered <strong>${cal.raw_coverage_pct}%</strong> of unseen posts. After Conformalized Quantile Regression (q̂ = ${cal.cqr_q_hat_log}), empirical coverage hits <strong>${cal.cqr_coverage_pct}%</strong> vs. 80.0% target.</p>
-          <img class="proof-img" src="/api/plots/plot_calibration.png" alt="80% prediction interval calibration" />
+          <h3>Check 3 — ${is26 ? "Mondrian" : "CQR"} 80% Confidence Calibration</h3>
+          <p>${calText}</p>
+          <img class="proof-img" src="/api/plots/plot_calibration${suf}.png" alt="80% prediction interval calibration" />
         </div>
 
         <div class="proof-section">
@@ -485,22 +518,23 @@
               <tr><th>Strategy</th><th class="num">Picks</th><th class="num">Real Views ↑</th><th class="num">CPM ↓</th></tr>
             </thead>
             <tbody>
-              <tr><td><strong>Spend It Right</strong></td><td class="num">${bt.our_model.creators_picked}</td><td class="num"><strong>${fmtShort(bt.our_model.realized_views)}</strong></td><td class="num"><strong>₹${Math.round(bt.our_model.realized_cpm_inr)}</strong></td></tr>
+              <tr><td><strong>Spend It Right</strong></td><td class="num">${btOur.creators_picked}</td><td class="num"><strong>${fmtShort(btOur.realized_views)}</strong></td><td class="num"><strong>₹${Math.round(btOur.realized_cpm_inr)}</strong></td></tr>
+              ${bt.recent_med5_per_inr ? `<tr><td>Recent Med-5 / Price</td><td class="num">${bt.recent_med5_per_inr.creators_picked}</td><td class="num">${fmtShort(bt.recent_med5_per_inr.realized_views)}</td><td class="num">₹${Math.round(bt.recent_med5_per_inr.realized_cpm_inr)}</td></tr>` : ""}
               <tr><td>Biggest Creators</td><td class="num">${bt.naive_biggest.creators_picked}</td><td class="num">${fmtShort(bt.naive_biggest.realized_views)}</td><td class="num">₹${Math.round(bt.naive_biggest.realized_cpm_inr)}</td></tr>
-              <tr><td>Flat ₹220 CPM Check</td><td class="num">${btf.our_model_flat_cpm.creators_picked} vs ${btf.naive_biggest_flat_cpm.creators_picked}</td><td class="num">${fmtShort(btf.our_model_flat_cpm.realized_views)} vs ${fmtShort(btf.naive_biggest_flat_cpm.realized_views)}</td><td class="num">₹${Math.round(btf.our_model_flat_cpm.realized_cpm_inr)}</td></tr>
+              <tr><td>Flat ₹220 CPM Check</td><td class="num">${btFlatOur.creators_picked} vs ${btFlatBig.creators_picked}</td><td class="num">${fmtShort(btFlatOur.realized_views)} vs ${fmtShort(btFlatBig.realized_views)}</td><td class="num">₹${Math.round(btFlatOur.realized_cpm_inr)}</td></tr>
             </tbody>
           </table>
-          <img class="proof-img" src="/api/plots/plot_backtest.png" alt="₹10L backtest comparison" style="margin-top:8px" />
+          <img class="proof-img" src="/api/plots/plot_backtest${suf}.png" alt="₹10L backtest comparison" style="margin-top:8px" />
         </div>
 
         ${ablationHtml}
+        ${crossEraHtml}
 
         <div class="proof-section">
           <h3>Honest Failures, Bias &amp; Leakage Audit</h3>
           <ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--ink-secondary);line-height:1.55">
-            <li><strong>Where the model struggles:</strong> MdAPE is slightly higher than RecentMed5 (${b.our_lgbm.mdape_pct}% vs ${b.creator_recent_med5.mdape_pct}%); News &amp; Politics rank correlation drops to ρ = ${v.category_breakdown["News & Politics"]?.our_lgbm?.spearman_rho ?? "0.31"} due to breaking-news spikes.</li>
+            <li><strong>Where the model struggles:</strong> ${failNote}</li>
             ${audit.leakage_and_bias_notes.map((n) => `<li>${esc(n)}</li>`).join("")}
-            <li><strong>Boundary snapshot overlap:</strong> ${sp.boundary_snapshot_overlap_pre_posts_trending_after_t_today} pre-cutoff posts still had trending snapshots after cutoff date.</li>
             <li><strong>Source:</strong> ${esc(audit.source_dataset)} (${audit.final_posts.toLocaleString()} unique anonymized posts, ${audit.final_creators} creators).</li>
           </ul>
         </div>

@@ -13,6 +13,7 @@ COPY src ./src
 COPY api ./api
 COPY web ./web
 COPY models ./models
+COPY models_2026 ./models_2026
 COPY data/processed ./data/processed
 COPY artifacts ./artifacts
 

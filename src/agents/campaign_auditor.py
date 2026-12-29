@@ -20,17 +20,17 @@ from sklearn.ensemble import IsolationForest
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-# Simple synonym expansion so short plain-English briefs match real Indian YouTube titles/tags
+# Simple synonym expansion (incl. Hinglish) so plain-English briefs match real Indian YouTube titles/tags
 BRIEF_EXPANSIONS: dict[str, list[str]] = {
-    "sunscreen": ["skin", "skincare", "beauty", "makeup", "glow", "routine", "cream", "face", "summer", "hair", "grooming", "howto", "style", "fashion", "college", "student", "spf", "uv", "tan", "derma"],
-    "skincare": ["skin", "beauty", "serum", "makeup", "glow", "routine", "acne", "cream", "face", "spf", "howto", "style", "grooming"],
-    "college": ["student", "campus", "hostel", "exam", "youth", "study", "career", "fashion", "budget", "style", "lifestyle"],
+    "sunscreen": ["skin", "skincare", "beauty", "makeup", "glow", "routine", "cream", "face", "summer", "hair", "grooming", "howto", "style", "fashion", "college", "student", "spf", "uv", "tan", "derma", "chehra", "garmi", "sunburn", "pa+++", "moisturizer", "acne", "oily"],
+    "skincare": ["skin", "beauty", "serum", "makeup", "glow", "routine", "acne", "cream", "face", "spf", "howto", "style", "grooming", "derma", "cleanser", "moisturizer"],
+    "college": ["student", "campus", "hostel", "exam", "youth", "study", "career", "fashion", "budget", "style", "lifestyle", "sasta", "freshers"],
     "student": ["college", "campus", "exam", "study", "youth", "career", "budget", "education", "lifestyle"],
-    "phone": ["mobile", "smartphone", "tech", "unboxing", "review", "gadget", "camera", "android", "iphone", "5g"],
+    "phone": ["mobile", "smartphone", "tech", "unboxing", "review", "gadget", "camera", "android", "iphone", "5g", "snapdragon", "battery"],
     "laptop": ["tech", "pc", "coding", "student", "review", "unboxing", "gadget", "college"],
-    "fitness": ["gym", "workout", "diet", "health", "yoga", "protein", "weight", "running", "exercise"],
-    "food": ["recipe", "cooking", "street", "kitchen", "taste", "snack", "biryani", "eat"],
-    "fashion": ["outfit", "haul", "style", "wear", "clothes", "shopping", "lookbook", "lifestyle", "beauty"],
+    "fitness": ["gym", "workout", "diet", "health", "yoga", "protein", "weight", "running", "exercise", "whey", "fat loss"],
+    "food": ["recipe", "cooking", "street", "kitchen", "taste", "snack", "biryani", "eat", "hostel", "khana"],
+    "fashion": ["outfit", "haul", "style", "wear", "clothes", "shopping", "lookbook", "lifestyle", "beauty", "meesho", "myntra"],
 }
 
 # Tiered category affinity: (core, adjacent, broad_overlap)
@@ -73,6 +73,7 @@ def _expand_query(brief: str) -> str:
 class CampaignAuditor:
     def __init__(self, pre_df: pd.DataFrame) -> None:
         self.pre_df = pre_df.copy()
+        self.has_format = "is_short" in pre_df.columns
         self.creator_stats: dict[str, dict[str, Any]] = {}
         self._build_creator_trust_profiles()
         self._build_tfidf_index()
@@ -93,13 +94,15 @@ class CampaignAuditor:
             r_dis = float(grp["ratings_disabled"].mean())
             ep_frac = float(grp["is_episode_or_part"].mean()) if "is_episode_or_part" in grp.columns else 0.0
             tr_frac = float(grp["is_trailer_or_official"].mean()) if "is_trailer_or_official" in grp.columns else 0.0
+            dom_fmt = "short" if (self.has_format and float(grp["is_short"].mean()) >= 0.5) else "long"
             cat = str(grp["category_name"].mode().iloc[0])
             text_blob = " ".join(
-                (grp["title"].fillna("").head(25) + " " + grp["tags"].fillna("").head(25).str.replace("|", " ", regex=False)).tolist()
+                (grp["title"].fillna("").head(30) + " " + grp["tags"].fillna("").head(30).str.replace("|", " ", regex=False)).tolist()
             )
             rows.append({
                 "creator_id": str(cid),
                 "primary_category": cat,
+                "primary_format_key": dom_fmt,
                 "post_count": int(len(grp)),
                 "med_views": med_v,
                 "med_eng_rate": float(np.median(eng)),
@@ -116,7 +119,7 @@ class CampaignAuditor:
             })
 
         sdf = pd.DataFrame(rows)
-        # Category-peer medians & MADs for robust z-scores
+        # Same-format peer medians & MADs (Shorts vs Shorts, Long-form vs Long-form) when subgroup >= 8
         cat_meds = sdf.groupby("primary_category").agg(
             cat_like_med=("med_like_view_ratio", "median"),
             cat_like_mad=("med_like_view_ratio", lambda s: float(np.median(np.abs(s - s.median())))),
@@ -124,6 +127,24 @@ class CampaignAuditor:
             cat_comm_mad=("med_comment_view_ratio", lambda s: float(np.median(np.abs(s - s.median())))),
         ).reset_index()
         sdf = sdf.merge(cat_meds, on="primary_category", how="left")
+
+        if self.has_format:
+            fmt_meds = sdf.groupby(["primary_category", "primary_format_key"]).agg(
+                fmt_n=("creator_id", "count"),
+                fmt_like_med=("med_like_view_ratio", "median"),
+                fmt_like_mad=("med_like_view_ratio", lambda s: float(np.median(np.abs(s - s.median())))),
+                fmt_comm_med=("med_comment_view_ratio", "median"),
+                fmt_comm_mad=("med_comment_view_ratio", lambda s: float(np.median(np.abs(s - s.median())))),
+            ).reset_index()
+            sdf = sdf.merge(fmt_meds, on=["primary_category", "primary_format_key"], how="left")
+            use_fmt = sdf["fmt_n"] >= 8
+            for col_c, col_f in [
+                ("cat_like_med", "fmt_like_med"),
+                ("cat_like_mad", "fmt_like_mad"),
+                ("cat_comm_med", "fmt_comm_med"),
+                ("cat_comm_mad", "fmt_comm_mad"),
+            ]:
+                sdf[col_c] = np.where(use_fmt, sdf[col_f], sdf[col_c])
 
         # Unsupervised IsolationForest for unusual creator patterns
         iso_cols = [
@@ -144,6 +165,11 @@ class CampaignAuditor:
         for _, r in sdf.iterrows():
             z_like = _robust_z(r["med_like_view_ratio"], r["cat_like_med"], r["cat_like_mad"])
             z_comm = _robust_z(r["med_comment_view_ratio"], r["cat_comm_med"], r["cat_comm_mad"])
+            peer_label = (
+                f"{r['primary_category']} ({'Shorts' if r['primary_format_key'] == 'short' else 'Long-form'}) peers"
+                if self.has_format
+                else f"{r['primary_category']} peers"
+            )
 
             checks: list[str] = []
             severity = 0
@@ -155,16 +181,17 @@ class CampaignAuditor:
                 severity += 1
             if abs(z_like) >= 2.8:
                 direction = "above" if z_like > 0 else "below"
-                checks.append(f"Like-to-view ratio is {abs(z_like):.1f}σ {direction} {r['primary_category']} peers — worth checking")
+                checks.append(f"Like-to-view ratio is {abs(z_like):.1f}σ {direction} {peer_label} — worth checking")
                 severity += 2
             if abs(z_comm) >= 3.0:
                 direction = "above" if z_comm > 0 else "below"
-                checks.append(f"Comment-to-view ratio is {abs(z_comm):.1f}σ {direction} peers — worth checking")
+                checks.append(f"Comment-to-view ratio is {abs(z_comm):.1f}σ {direction} {peer_label} — worth checking")
                 severity += 1
             if r["eng_cv"] < 0.12 and r["post_count"] >= 6:
                 checks.append("Unusually flat engagement variance across posts (check for steady automated activity)")
                 severity += 2
-            if r["max_view_spike_x"] >= 7.0:
+            spike_thresh = 25.0 if r["post_count"] >= 25 else 7.0
+            if r["max_view_spike_x"] >= spike_thresh:
                 checks.append(f"One-off spike hit {r['max_view_spike_x']:.1f}× usual views (median reach is safer than peak)")
                 severity += 1
             if r["iso_flag"] == -1 and severity == 0:

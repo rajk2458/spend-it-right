@@ -147,6 +147,49 @@ def test_portfolio_guardrails_and_brand_fit():
     assert cf["status"] == "counterfactual" and "8.5σ" in cf["message"]
 
 
+def test_2026_dataset_and_shorts_zero_leakage():
+    p26 = ROOT / "data" / "processed" / "posts_features_2026.parquet"
+    sp26 = ROOT / "artifacts" / "split_info_2026.json"
+    if not p26.exists():
+        return
+    df = pd.read_parquet(p26)
+    split = json.loads(sp26.read_text(encoding="utf-8"))
+    t_cal = pd.Timestamp(split["t_cal"])
+    t_today = pd.Timestamp(split["t_today"])
+    assert len(df) >= 20_000
+    assert (df.loc[df["split"] == "train", "published_at"] < t_cal).all()
+    assert (df.loc[df["split"] == "cal", "published_at"] < t_today).all()
+    assert (df.loc[df["split"] == "test", "published_at"] >= t_today).all()
+    # Confirm zero raw PII columns saved
+    for bad_col in ("channel_title", "channel_id", "raw_channel_id", "video_id", "subscriber_count", "subscriberCount"):
+        assert bad_col not in df.columns, f"Forbidden raw column leaked: {bad_col}"
+    # Anonymized C-XXXX IDs only
+    pat = re.compile(r"^C-\d{4}$")
+    assert all(pat.match(str(c)) for c in df["creator_id"].unique())
+    # Verify video_age_days is NOT in model feature list
+    for banned in ("video_age_days", "snapshot_age_days", "subscriberCount", "views", "likes"):
+        assert banned not in split["feature_cols"], f"Leaky feature in model: {banned}"
+
+
+def test_2026_portfolio_guardrails_and_format_audit():
+    p26 = ROOT / "data" / "processed" / "posts_features_2026.parquet"
+    pr26 = ROOT / "data" / "processed" / "creator_pricing_simulated_2026.csv"
+    sp26 = ROOT / "artifacts" / "split_info_2026.json"
+    if not p26.exists():
+        return
+    split = json.loads(sp26.read_text(encoding="utf-8"))
+    planner = CampaignPlanner(str(p26), str(pr26), pd.Timestamp(split["t_today"]))
+    brief = "We are launching a sunscreen for college students and we have ₹10 lakh."
+    plan = planner.build_plan(brief, budget_inr=1_000_000, risk_mode="balanced")
+    s = plan["summary"]
+    assert s["spent_inr"] <= 1_000_000
+    assert s["review_spend_inr"] <= 150_000
+    assert s["core_fit_share_pct"] >= 80.0
+    assert any(c.get("primary_format", "").startswith("Short") for c in plan["selected"])
+    cf = planner.explain_why_not(plan, "C-0064")
+    assert cf["status"] == "counterfactual" and "Shorts" in cf["message"]
+
+
 def test_fastapi_routes():
     from fastapi.testclient import TestClient
     import api.main as api_main
@@ -170,14 +213,14 @@ def test_fastapi_routes():
     assert "check_3_calibration" in v_data["validation"]
     assert v_data["ablation"] is not None
 
-    r_plot = client.get("/api/plots/plot_ablation.png")
+    plot_name = "plot_ablation_2026.png" if v_data.get("dataset") == "2026" else "plot_ablation.png"
+    r_plot = client.get(f"/api/plots/{plot_name}")
     assert r_plot.status_code == 200
 
 
 if __name__ == "__main__":
-    # Allow running directly even if pytest is not installed
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):
             fn()
             print(f"PASS: {name}")
-    print("\nALL 6 TEST SUITES PASSED!")
+    print("\nALL 8 TEST SUITES PASSED!")

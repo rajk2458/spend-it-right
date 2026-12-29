@@ -1,0 +1,48 @@
+{
+  "source_dataset": "YouTube Data API v3 (public Indian channels & uploads, zero outreach)",
+  "fetched_at_utc": "2026-12-29T15:36:23.279715+00:00",
+  "quota_units_used": 4144,
+  "channels_discovered": 1199,
+  "channels_fetched_uploads": 243,
+  "dropped_live_or_zero_dur": 9,
+  "dropped_missing_views": 0,
+  "dropped_out_of_date_window": 0,
+  "videos_before_creator_filter": 31158,
+  "final_posts": 31155,
+  "final_creators": 241,
+  "date_min": "2024-01-04",
+  "date_max": "2026-12-15",
+  "shorts_le_180s_pct": 75.6,
+  "shorts_le_60s_pct": 54.1,
+  "longform_gt_180s_pct": 24.4,
+  "median_views": 71973,
+  "p90_views": 1619426,
+  "median_video_age_days": 113.1,
+  "p10_video_age_days": 28.4,
+  "comments_disabled_pct": 0.11,
+  "ratings_disabled_pct": 9.98,
+  "top_categories": {
+    "People & Blogs": 10286,
+    "Howto & Style": 6459,
+    "Science & Technology": 4138,
+    "Entertainment": 3223,
+    "Education": 2047,
+    "Comedy": 1788,
+    "Gaming": 1227,
+    "Sports": 1094
+  },
+  "anonymization_verified": {
+    "raw_channel_id_dropped": true,
+    "raw_channel_title_dropped": true,
+    "raw_video_id_dropped": true,
+    "subscriber_count_excluded": true,
+    "urls_emails_handles_scrubbed": true
+  },
+  "leakage_and_bias_notes": [
+    "Non-trending everyday uploads INCLUDED (fixes the selection bias of trending-only Kaggle archives).",
+    "Snapshot timing: views/likes/comments reflect cumulative totals as of 2026-12-29; videos <14 days old are excluded so counts have matured, and video_age_days / snapshot_age_days are EXCLUDED from model features.",
+    "No subscriberCount is saved or used as a feature \u2014 zero post-hoc follower leakage.",
+    "YouTube changed public view counting for Shorts starts/replays on 2025-03-31; Shorts (<=180s) and Long-form (>180s) are tagged separately and audited against same-format peers.",
+    "Creator fees in INR are SIMULATED strictly from pre-cutoff median views + seeded CPM noise."
+  ]
+}

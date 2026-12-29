@@ -1,9 +1,8 @@
-# Spend It Right — AI-Native Creator Campaign Co-Pilot
-
+# Spend It Right — AI-Native Creator Campaign Co-Pilot (2026 Edition)
 
 **EnCode (Code to Innovate) · UDGAM '27 (E-Cell IIT Guwahati) × Live2.ai**
 
-Instead of searching databases, setting filters, and guessing, a brand manager states a plain-English goal and budget (e.g., *"We are launching a sunscreen for college students and we have ₹10 lakh."*). **Spend It Right** turns that sentence into a calibrated, audited spending plan — explaining **who to back, how much to spend, what to expect (with honest 80% ranges), what was given up, and what could prove it wrong** — and adapts live when the manager pushes back (*"Why not C-0556?"* or *"Cut the budget to ₹6,00,000"*).
+Instead of searching databases, setting filters, and guessing, a brand manager states a plain-English goal and budget (e.g., *"We are launching a sunscreen for college students and we have ₹10 lakh."*). **Spend It Right** turns that sentence into a calibrated, audited creator spending plan — trained on **31,155 real 2024–2026 Indian YouTube videos & Shorts** *(everyday non-trending uploads + Shorts ≤180s)*, validated with **Cross-Era Proof** against the 2017–2018 Kaggle archive.
 
 ---
 
@@ -13,124 +12,83 @@ Instead of searching databases, setting filters, and guessing, a brand manager s
 Brand Manager (Plain English Goal + Budget)
         │
         ▼
-Intent & Constraint Parser (Groq / Gemini + Deterministic Fallback)
+Intent Parser (Gemini / Groq + Deterministic Regex Fallback)
         │
         ▼
-┌───────────────────────────────────────────────────────────┐
-│              Three Collaborating Agents                   │
-│  1. Trend Scout       — 4-wk EWMA velocity & saturation   │
-│  2. Influencer Intel  — Trained LightGBM q10/q50/q90+CQR  │
-│  3. Campaign Auditor  — Peer z-scores + IsolationForest   │
-│                         + TF-IDF Brand Fit                │
-└───────────────────────────┬───────────────────────────────┘
-                            ▼
-        Conflict Resolution Engine (4 explicit policies)
-                            ▼
-     Deterministic Budget Optimizer + Counterfactuals + Diff
-                            ▼
-   Grounded Explanation Layer + Regex Number Guardrail
-                            ▼
-         Mobile-First AI-Native Web UI (FastAPI + SPA)
+┌─────────────────────────────────────────────────────────────────┐
+│             Three Shorts-Aware Specialist Agents                │
+│  1. Trend Scout       — 4-wk EWMA velocity & saturation         │
+│  2. Influencer Intel  — Trained LightGBM (39 causal features,   │
+│                         Short→Short / Long→Long) + Mondrian CQR │
+│  3. Campaign Auditor  — Same-format MAD z (Shorts vs Shorts)    │
+│                         + IsolationForest + Hinglish Brand Fit  │
+└──────────────────────────────┬──────────────────────────────────┘
+                               ▼
+          Conflict Resolution Engine (4 explicit policies)
+                               ▼
+     2-Pass Greedy Optimizer (Multi-Short Packs, Review ≤15% Cap)
+                               ▼
+        Grounded Explanation Layer + Regex Number Guardrail
+                               ▼
+       Neumorphic Soft UI SPA (FastAPI + Zero-DB Parquet)
 ```
 
-> **Strict Grounding Guarantee:** The language model never predicts views, calculates budgets, or alters metrics. Every response passes through `src/llm/number_guard.py`, which verifies that every number exists in the deterministic model/optimizer payload before showing it.
+> **Strict Grounding Guarantee:** The language model never predicts views, calculates budgets, or alters metrics. Every LLM-phrased reply passes through `src/llm/number_guard.py`, verifying every number exists in the deterministic model/optimizer payload.
 
 ---
 
-## Public Data & Privacy
+## Real 2024–2026 Public Data & Zero-PII Privacy
 
-- **Source:** [datasnaek/youtube-new](https://www.kaggle.com/datasets/datasnaek/youtube-new) (`INvideos.csv` + `IN_category_id.json`, Indian public trending archive, Nov 2017 – Jun 2018).
-- **Cleaned & Anonymized:** `14,858` unique posts across `690` creators (`C-0001`–`C-0690`). Raw `channel_title`, `video_id`, and `thumbnail_link` are dropped immediately in `src/prepare_data.py`; URLs, emails, and self-mentions are scrubbed from titles/tags/descriptions. Raw CSV files are excluded via `.gitignore`.
-- **Simulated Figures:** Creator fees in INR (`data/processed/creator_pricing_simulated.csv`) are explicitly **SIMULATED** from pre-cutoff median views × seeded CPM (`₹150`–`₹290` × category multiplier), uncapped at the top end so mega-creators are never artificially discounted.
-
----
-
-## Repository Layout
-
-```text
-spend-it-right/
-├── api/main.py                    # FastAPI backend serving API + web UI
-├── web/                           # Mobile-first AI-native SPA (HTML/CSS/JS)
-├── src/
-│   ├── prepare_data.py            # Cleaning, dedup, anonymization, audit
-│   ├── features.py                # Strict shift(1) temporal features & pricing
-│   ├── train_and_validate.py      # LightGBM q10/q50/q90 + CQR + Checks 1,2A,3,4
-│   ├── run_llm_baseline.py        # Check 2B zero-shot LLM baseline runner
-│   ├── agents/
-│   │   ├── trend_scout.py         # Agent 1: Trend Scout
-│   │   ├── influencer_intel.py    # Agent 2: Influencer Intel (trained ML)
-│   │   └── campaign_auditor.py    # Agent 3: Campaign Auditor
-│   ├── engine/
-│   │   ├── conflict_resolver.py   # 4 deterministic disagreement policies
-│   │   └── optimizer.py           # Greedy marginal-gain allocator + counterfactuals
-│   └── llm/
-│       ├── number_guard.py        # Automated anti-hallucination verifier
-│       └── copilot.py             # Intent parser + grounded strategist replies
-├── models/                        # Saved LightGBM boosters + calibration.json
-├── data/processed/                # Anonymized parquet + SIMULATED pricing CSV
-├── artifacts/                     # Audit JSON, validation summary, 3 plots
-├── Dockerfile & render.yaml       # One-click free cloud deployment
-└── requirements.txt
-```
+- **Primary Dataset (Live Engine):** **31,155 real public Indian YouTube videos & Shorts** (`2024-01-04` → `2026-12-15`, `241` anonymized creators `C-0001…C-0241`, **`75.6%` Shorts ≤180s / `24.4%` Long-form**), collected via official **YouTube Data API v3** (`src/fetch_youtube_2026.py`, `4,144 / 10,000` free daily units). Pulling full uploads playlists captures **everyday non-trending posts** — fixing trending-only selection bias.
+- **Cross-Era Benchmark:** Original `14,858` posts (`690` creators, `2017-11-07` → `2018-06-13`) from Kaggle `datasnaek/youtube-new` preserved in `data/processed/posts_features.parquet`.
+- **Zero-PII Lock:** Raw `channelId`, `channelTitle`, `videoId`, and `subscriberCount` are dropped immediately in memory and **never written to disk**. URLs, emails, `@handles`, and creator names are scrubbed from text. Zero creator outreach.
+- **YouTube Regime-Shift Audit:** YouTube began counting Shorts starts/replays as views on `2025-03-31` (observed jump in our archive: median `19,114` → `62,196` views, **3.25×**). Our late-2026 forward split evaluates strictly in the current counting regime.
+- **Simulated Figures:** Creator fees in INR (`creator_pricing_simulated_2026.csv`) are explicitly **SIMULATED** from pre-cutoff median views × seeded CPM (`₹150–₹290` × category multiplier, `0.78×` for Short-heavy creators, `₹10K` floor, uncapped top end) + flat `₹220` CPM sensitivity check.
 
 ---
 
-## Reproducing All Results
+## Verified Validation Results (Cross-Era + Mondrian 80% CQR + Ablation)
 
-1. **Install dependencies**
-   ```bash
-   python3 -m venv .venv && source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
-2. **Download public raw files** (`INvideos.csv`, `IN_category_id.json` from Kaggle `datasnaek/youtube-new`) into `data/raw/`.
-3. **Run the full ML & validation pipeline**
-   ```bash
-   python src/prepare_data.py
-   python src/features.py
-   python src/train_and_validate.py
-   ```
-4. **Optional: Run Check 2B (zero-shot LLM baseline on 100 test posts)**
-   ```bash
-   export GROQ_API_KEY=...   # or GEMINI_API_KEY=...
-   python src/run_llm_baseline.py
-   ```
-5. **Run the live web app locally**
-   ```bash
-   uvicorn api.main:app --host 0.0.0.0 --port 8000
-   ```
-   Open `http://localhost:8000` (desktop or mobile).
-   *(Pre-processed anonymized data, trained models, and validation artifacts are already committed so steps 2–3 are optional if you just want to run step 5!)*
-
----
-
-## Verified Validation Results (All 4 Checks Complete)
+### 2024–2026 Unseen Future Posts (`n = 6,231 ≥ 2026-11-13`)
 
 | Check | Result |
 | :--- | :--- |
-| **Check 1 — Temporal Split** (`n = 2,972` unseen future posts after `2018-04-25`) | LightGBM `q50`: **MAE 0.5913** · **RMSE 0.8091** · **Spearman ρ 0.7701** · **R² 0.6136** |
-| **Check 2A — Simple Baselines** (`n = 2,972`) | Beats Global Median (`1.0726`), Recent Med-5 (`0.6127`), and Recent Mean-5 (`0.5998`) on MAE, RMSE, ρ, and R² *(honest note: MdAPE `41.9%` vs `40.4%`)* |
-| **Check 2B — Zero-Shot LLM Baseline** (`openai/gpt-oss-120b`, `n = 95` fixed-seed) | LightGBM (`MAE 0.5420`, `MdAPE 43.0%`) edges `gpt-oss-120b` (`MAE 0.5432`, `MdAPE 45.9%`) on MAE/MdAPE; 120B LLM edges slightly on RMSE (`0.6867` vs `0.6923`) & ρ (`0.7964` vs `0.7647`), while Recent Med-5 is `0.5347` on this small slice. LightGBM runs in `<1 ms` at ₹0 with calibrated 80% intervals |
-| **Check 3 — 80% Confidence Calibration (CQR)** | Raw LightGBM: `74.23%` → **CQR Calibrated: `79.41%`** (target `80.0%`, `q̂ = 0.0859`) |
-| **Check 4 — ₹10,00,000 Real Backtest** (`375` eligible creators, uncapped simulated fees) | **Spend It Right: `14,634,096` views (`CPM ₹67.65`)** vs. Biggest Creators: `6,405,997` views (`CPM ₹156.10`) — **2.28× more real views** (`+51.6%` even under flat ₹220 CPM!) |
-| **Portfolio-Capped Ablation (≤11 Creators, live policy)** | Raw `LightGBM/Price`: `₹24` CPM (but `50%` of spent in `Needs Review`, `0%` skincare fit) → `+ Auditor`: `₹59` CPM (`pred/act 0.88`, `3%` of budget review) → **`Full Stack Brand-Fit`: `₹113` CPM (`54.2%` Core/Adj fit, `14.0%` budget review cap)** — still **28% cheaper than Biggest Creators (`₹156`)** |
-| **Mean-vs-Median Calibration Audit** | Median log residual `+0.020` (unbiased median); Duan smearing factor **`1.68×`** (`∑q50 / ∑actual = 0.59`), explaining conservative summed-median reach via Jensen's inequality |
+| **Check 1 & 2A — Baselines vs. LightGBM** | Global Median `MAE 1.9397` · Recent Med-5 `0.9662` · Recent Mean-5 `0.9433` · **Format-Aware Med-5 (Short→Short)** `0.9034` · HistGBM `0.8759` · **LightGBM `q50` (Cal `w=1.0`): `MAE 0.8694` · `RMSE 1.1924` · `ρ 0.8507` · `R² 0.7526`** (`−10.0%` vs Med-5, `−3.8%` vs Format-Med-5; `Howto & Style` `n=1,125`: `0.963 → 0.905`) |
+| **Check 3 — Mondrian 80% Calibration** | Raw `76.99%` → Global CQR `80.65%` → **Mondrian CQR: `80.0%` EXACT** (Shorts `80.2%`, Long-form `79.4%`, every subgroup `79.0%–83.5%`) |
+| **Check 4 — ₹10L Real-Outcome Backtest** | **Ensemble: `22.4M` views (`CPM ₹44`)** vs. Recent Med-5/Price: `18.9M` (`₹53`, **`+18.5%` gain**) vs. Biggest Creators: `2.1M` (`₹484`). **Flat `₹220` CPM:** **`18.4M` (`₹54`)** vs. Biggest `6.0M` (`₹166`, **`3.06×`**) |
+| **Portfolio-Capped Ablation (≤15 Creators)** | Biggest Creators: `₹484` CPM (`14%` fit) · Med-5/Price: `₹30` (`95%` fit, `6.5%` rev) · LGBM Only: `₹19` (`68%` fit, `7.5%` rev) · **Full Stack Brand-Fit: `₹25` CPM (`13.4M` views, `100%` Core/Adj fit, `1.0%` budget review)** |
+| **Jensen's Inequality Audit** | Median log residual `+0.0935`; Duan smearing multiplier **`2.31×`** (`∑q50 / ∑actual = 0.984`) |
 
-### Live Portfolio Guardrails (`optimizer.py` + `campaign_auditor.py`)
-- **Needs Review budget cap:** `≤15%` of total budget (`balanced`), `0%` (`conservative`), `≤25%` (`experimental`); single-creator pilot cap strictly `≤12%` in both passes.
-- **Brand-fit discipline:** Tiered category fit (`Core` → `Adjacent` → `Broad`) + automatic discount for episodic TV-serial/trailer clip channels (`C-0683` excluded from sunscreen brief, `fit = 0.10`).
-- **Lift safety rail:** Planning-time shrinkage above `1.65×` creator's recent-5 median (validation metrics stay raw and un-shrunk).
-- **Flagship ₹10L sunscreen plan:** `₹9,70,000` / `14 creators` / `29 posts` (`C-0009` anchor) / `72.7%` Core/Adjacent fit / `14.0%` of budget in Needs Review / `₹122` CPM.
+### Cross-Era Generalization Proof
 
-### Automated Verification
+| Era / Dataset | Posts | Creators | Test n | Spearman ρ ↑ | R² ↑ | 80% Coverage |
+| :--- | ---: | ---: | ---: | ---: | ---: | :--- |
+| 2017–2018 Pre-Shorts Trending Archive | 14,858 | 690 | 2,972 | 0.7701 | 0.6136 | 79.4% (Global CQR) |
+| **2024–2026 All-Uploads + Shorts (API v3)** | **31,155** | **241** | **6,231** | **0.8507** | **0.7526** | **80.0% (Mondrian)** |
+
+*(Check 2B zero-shot LLM baseline on `openai/gpt-oss-120b` completed `n=95` on the 2018 slice: LLM MAE `0.5432` vs LightGBM `0.5420`; 2026 slice paused at `n=20` when Groq free daily quota throttled.)*
+
+---
+
+## Worked Live Demo (2026 Sunscreen Campaign)
+- **Turn 1 (`₹10L`):** `₹8,25,000` (`82.5%`) · `19 creators · 32 posts` (`C-0173` 4-Short anchor) · `71.2L` views (`24.4L–3.16Cr`) · **`100%` Core/Adj fit** · **`2.5%` budget Needs Review** · `62%` Verified · `CPM ₹116`.
+- **Turn 2 (`Cut to ₹6,00,000`):** `₹6,00,000` (**`100%`**) · `15 creators · 27 posts` (`−4` dropped) · `55.6L` views · **`CPM ₹116 → ₹108`** · **`100%` fit · `1.7%` review**.
+- **Turn 3 (`Why not C-0064?`):** **`5.9σ` above `People & Blogs (Shorts)` peers** — swap drops `C-0080` (`−1.6L / −2.3%`, CPM `₹116 → ₹118`).
+
+---
+
+## Reproducing & Testing (8 / 8 Automated Suites Passing)
+
 ```bash
-python src/run_ablation.py    # regenerates artifacts/ablation_summary.json & plot_ablation.png
-python tests/test_core.py     # 6/6 test suites (temporal non-leakage, anonymization, number guard, conflict rules, guardrails, FastAPI)
+pip install -r requirements.txt
+python src/fetch_youtube_2026.py     # optional (uses YT_API_KEY env var)
+python src/features_2026.py          # causal shift(1) + Shorts features
+python src/train_2026.py             # LightGBM + HistGBM + Mondrian CQR
+python src/run_ablation_2026.py      # portfolio-capped ablation + bias audit
+python src/build_report_2026.py      # exact 5-page PDF -> report/spend_it_right_report.pdf
+python tests/test_core.py            # 8/8 passing (leakage, PII, guard, conflicts, guardrails, API)
+uvicorn api.main:app --host 0.0.0.0 --port 8000
 ```
 
 ### Full Technical Report
 See [`report/spend_it_right_report.pdf`](report/spend_it_right_report.pdf) (strictly 5 pages).
-
-### One-Click Free Deploy (Render.com)
-1. Sign in to [render.com](https://render.com) with GitHub.
-2. **New + → Web Service** → select **`spend-it-right`**.
-3. Render detects `Dockerfile` / `render.yaml` automatically — add your optional `GROQ_API_KEY` env var and tap **Deploy Web Service**.

@@ -21,18 +21,23 @@ sys.path.insert(0, str(ROOT / "src"))
 from engine.optimizer import CampaignPlanner  # noqa: E402
 from llm.copilot import SpendItRightCopilot  # noqa: E402
 
-with (ROOT / "artifacts" / "split_info.json").open("r", encoding="utf-8") as f:
+USE_2026 = (ROOT / "data" / "processed" / "posts_features_2026.parquet").exists() and (ROOT / "models_2026" / "calibration_2026.json").exists()
+SPLIT_FILE = "split_info_2026.json" if USE_2026 else "split_info.json"
+FEATURES_FILE = "posts_features_2026.parquet" if USE_2026 else "posts_features.parquet"
+PRICING_FILE = "creator_pricing_simulated_2026.csv" if USE_2026 else "creator_pricing_simulated.csv"
+
+with (ROOT / "artifacts" / SPLIT_FILE).open("r", encoding="utf-8") as f:
     SPLIT_INFO = json.load(f)
 
 T_TODAY = pd.Timestamp(SPLIT_INFO["t_today"])
 PLANNER = CampaignPlanner(
-    features_path=str(ROOT / "data" / "processed" / "posts_features.parquet"),
-    pricing_path=str(ROOT / "data" / "processed" / "creator_pricing_simulated.csv"),
+    features_path=str(ROOT / "data" / "processed" / FEATURES_FILE),
+    pricing_path=str(ROOT / "data" / "processed" / PRICING_FILE),
     t_today=T_TODAY,
 )
 COPILOT = SpendItRightCopilot(PLANNER)
 
-app = FastAPI(title="Spend It Right API", version="1.0.0")
+app = FastAPI(title="Spend It Right API", version="2.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -62,6 +67,7 @@ class ChatRequest(BaseModel):
 def health() -> dict[str, Any]:
     return {
         "status": "ok",
+        "dataset": "2024-2026 Indian YouTube + Shorts" if USE_2026 else "2017-2018 YouTube IN Archive",
         "t_today": T_TODAY.strftime("%Y-%m-%d"),
         "creators_indexed": len(PLANNER.price_map),
         "llm_mode": (
@@ -96,18 +102,22 @@ def trends() -> dict[str, Any]:
 
 @app.get("/api/validation")
 def validation() -> dict[str, Any]:
-    with (ROOT / "artifacts" / "validation_summary.json").open("r", encoding="utf-8") as f:
-        val = json.load(f)
-    with (ROOT / "artifacts" / "data_audit.json").open("r", encoding="utf-8") as f:
-        audit = json.load(f)
-    abl_path = ROOT / "artifacts" / "ablation_summary.json"
+    v_file = "validation_summary_2026.json" if USE_2026 else "validation_summary.json"
+    a_file = "data_audit_2026.json" if USE_2026 else "data_audit.json"
+    ab_file = "ablation_summary_2026.json" if USE_2026 else "ablation_summary.json"
+    val = json.loads((ROOT / "artifacts" / v_file).read_text(encoding="utf-8"))
+    audit = json.loads((ROOT / "artifacts" / a_file).read_text(encoding="utf-8"))
+    abl_path = ROOT / "artifacts" / ab_file
     ablation = json.loads(abl_path.read_text(encoding="utf-8")) if abl_path.exists() else None
-    return {"validation": val, "data_audit": audit, "split_info": SPLIT_INFO, "ablation": ablation}
+    return {"dataset": "2026" if USE_2026 else "2018", "validation": val, "data_audit": audit, "split_info": SPLIT_INFO, "ablation": ablation}
 
 
 @app.get("/api/plots/{filename}")
 def get_plot(filename: str) -> FileResponse:
-    allowed = {"plot_baselines.png", "plot_calibration.png", "plot_backtest.png", "plot_ablation.png"}
+    allowed = {
+        "plot_baselines.png", "plot_calibration.png", "plot_backtest.png", "plot_ablation.png",
+        "plot_baselines_2026.png", "plot_calibration_2026.png", "plot_backtest_2026.png", "plot_ablation_2026.png",
+    }
     if filename not in allowed:
         raise HTTPException(status_code=404, detail="Plot not found")
     path = ROOT / "artifacts" / filename
