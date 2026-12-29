@@ -1,0 +1,43 @@
+{
+  "source_dataset": "datasnaek/youtube-new (INvideos.csv + IN_category_id.json)",
+  "raw_rows": 37352,
+  "raw_unique_video_ids": 16307,
+  "raw_unique_channels": 1426,
+  "rows_after_dropping_corrupted_ids": 36834,
+  "unique_valid_videos_pre_creator_filter": 16304,
+  "unique_valid_channels_pre_creator_filter": 1421,
+  "min_posts_per_creator": 5,
+  "dropped_videos_sparse_creators": 1446,
+  "dropped_channels_sparse_creators": 731,
+  "final_posts": 14858,
+  "final_creators": 690,
+  "publish_date_min": "2017-11-07T06:01:50+00:00",
+  "publish_date_max": "2018-06-13T18:05:15+00:00",
+  "trending_date_min": "2017-11-14T00:00:00+00:00",
+  "trending_date_max": "2018-06-14T00:00:00+00:00",
+  "median_snapshot_age_days": 1.47,
+  "p90_snapshot_age_days": 3.53,
+  "median_views": 207491,
+  "p90_views": 1279021,
+  "comments_disabled_pct": 3.59,
+  "ratings_disabled_pct": 2.52,
+  "top_categories": {
+    "Entertainment": 7007,
+    "News & Politics": 2302,
+    "Music": 1065,
+    "People & Blogs": 1038,
+    "Comedy": 1028,
+    "Education": 752,
+    "Howto & Style": 438,
+    "Film & Animation": 431,
+    "Sports": 295,
+    "Science & Technology": 269
+  },
+  "anonymization": "channel_title replaced with C-0001..C-NNNN; raw video_id, channel_title, thumbnail_link dropped; URLs, emails, and self-mentions scrubbed from text.",
+  "leakage_and_bias_notes": [
+    "Selection bias: Only videos that entered YouTube India's Trending list are included (non-trending posts are absent).",
+    "Snapshot timing: views/likes/comments reflect the latest trending snapshot (median snapshot_age_days after publish), NOT fixed 7-day post-publish views; snapshot_age_days and days_on_trending are EXCLUDED from model features.",
+    "No historical follower/subscriber counts exist in this archive; follower-count leakage is avoided, and the 'most-followed' backtest baseline uses pre-cutoff cumulative views as the documented proxy.",
+    "Creator prices in INR are SIMULATED from pre-cutoff median views + CPM noise."
+  ]
+}
