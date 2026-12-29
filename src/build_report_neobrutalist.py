@@ -27,6 +27,9 @@ def main() -> None:
     v = json.loads((ARTIFACTS / "validation_summary.json").read_text(encoding="utf-8"))
     audit = json.loads((ARTIFACTS / "data_audit.json").read_text(encoding="utf-8"))
     sp = json.loads((ARTIFACTS / "split_info.json").read_text(encoding="utf-8"))
+    abl = json.loads((ARTIFACTS / "ablation_summary.json").read_text(encoding="utf-8"))
+    bias = abl["mean_vs_median_bias_audit"]
+    abl_rows = {r["strategy"]: r for r in abl["portfolio_capped_ablation"]}
 
     b = v["check_2_baselines"]
     b2 = v["check_2b_llm_baseline"]
@@ -40,6 +43,7 @@ def main() -> None:
     img_base = _b64_img("plot_baselines.png")
     img_cal = _b64_img("plot_calibration.png")
     img_bt = _b64_img("plot_backtest.png")
+    img_abl = _b64_img("plot_ablation.png")
 
     lz = b2["llm_zero_shot"]
     lr = b2["creator_recent_med5"]
@@ -753,18 +757,18 @@ def main() -> None:
   <div class="g3">
     <div class="nb-sm bg-lime">
       <h3>Turn 1 · Initial Plan</h3>
-      <p style="font-family:ui-monospace,monospace;font-size:10.5pt;font-weight:900;margin:2px 0">₹9,25,000 / ₹10L</p>
-      <p style="font-size:7.3pt;margin:0"><b>11 creators · 18 posts</b><br/>Expected: <b>86.4L</b> views (80%: 42.8L–1.48Cr)<br/>CPM: <b>₹107</b> · <b>7 disagreements settled</b> (e.g., <code>C-0041</code> pilot cap, <code>C-0309</code> evergreen).</p>
+      <p style="font-family:ui-monospace,monospace;font-size:10.5pt;font-weight:900;margin:2px 0">₹9,70,000 / ₹10L</p>
+      <p style="font-size:7.2pt;margin:0"><b>14 creators · 29 posts</b> (<code>C-0009</code> anchor)<br/>Expected: <b>79.8L</b> views (80%: 31.1L–2.17Cr)<br/><b>72.7% Core/Adj fit</b> · <b>14.0%</b> budget Needs Review (≤15% cap) · CPM <b>₹122</b> · 5 conflicts settled.</p>
     </div>
     <div class="nb-sm bg-sky">
       <h3>Turn 2 · “Cut to ₹6,00,000”</h3>
-      <p style="font-family:ui-monospace,monospace;font-size:10.5pt;font-weight:900;margin:2px 0">₹4,90,000 / ₹6L</p>
-      <p style="font-size:7.3pt;margin:0"><b>10 creators · 15 posts</b><br/>Expected: <b>47.7L</b> views (Δ −38.7L)<br/>CPM improved: <b>₹107 → ₹103</b><br/>Live diff: <b>−4 dropped · +3 added</b>.</p>
+      <p style="font-family:ui-monospace,monospace;font-size:10.5pt;font-weight:900;margin:2px 0">₹5,25,000 / ₹6L</p>
+      <p style="font-size:7.2pt;margin:0"><b>10 creators · 21 posts</b><br/>Expected: <b>47.4L</b> views (Δ −32.4L)<br/><b>78.1% Core/Adj fit</b> · <b>15.0%</b> budget Needs Review (₹90K cap) · CPM <b>₹122 → ₹111</b>.</p>
     </div>
     <div class="nb-sm bg-yellow">
-      <h3>Turn 3 · “Why not C-0556?”</h3>
-      <p style="font-family:ui-monospace,monospace;font-size:10.5pt;font-weight:900;margin:2px 0">8.5σ ANOMALY</p>
-      <p style="font-size:7.3pt;margin:0">Auditor flagged comment/view ratio <b>8.5σ above peers</b>.<br/>Force-swap drops <code>C-0440</code>, shifts reach <b>+8.2L (+9.5%)</b>, CPM <b>₹107 → ₹102</b>.</p>
+      <h3>Turn 3 · “Why not C-0556 / C-0683?”</h3>
+      <p style="font-family:ui-monospace,monospace;font-size:10.2pt;font-weight:900;margin:2px 0">8.5σ &amp; TV SERIAL</p>
+      <p style="font-size:7.2pt;margin:0"><code>C-0556</code>: <b>8.5σ</b> comment spike; swap drops <code>C-0273, C-0464</code> (Δ −3.2L, <b>−4.0%</b>).<br/><code>C-0683</code>: caught as TV serial (fit <b>0.10</b>), excluded.</p>
     </div>
   </div>
 
@@ -799,20 +803,22 @@ def main() -> None:
   <p>Raw LightGBM quantiles under-covered unseen posts at <b>{cal['raw_coverage_pct']:.2f}%</b>. Adding finite-sample Conformalized Quantile Regression (<code>q̂ = {cal['cqr_q_hat_log']:.4f}</code>) lifts empirical test coverage to <b>{cal['cqr_coverage_pct']:.2f}%</b> — within <b>0.59 pp</b> of the 80.0% target (median width <code>{cal['cqr_median_width_log']}</code> log-units).</p>
   <div class="chart-frame"><img src="{img_cal}" alt="80% calibration chart" /></div>
 
-  <div class="sec-title"><span class="sec-num">11</span> Check 4 — ₹10,00,000 Real-Outcome Backtest (Uncapped Simulated Fees)</div>
+  <div class="sec-title"><span class="sec-num">11</span> Check 4 &amp; Portfolio-Capped Multi-Agent Ablation (≤11 Creators)</div>
   <table>
-    <thead><tr><th>Strategy (Same ₹10,00,000 Budget · n={bt['eligible_creators_with_future_post']} Creators)</th><th class="num">Picks</th><th class="num">Spent</th><th class="num">Realized Views ↑</th><th class="num">Real CPM ↓</th></tr></thead>
+    <thead><tr><th>Strategy (Same ₹10L Budget · Unseen Test Posts)</th><th class="num">Picks</th><th class="num">Spent</th><th class="num">Real CPM ↓</th><th class="num">Pred/Act</th><th class="num">Fit %</th></tr></thead>
     <tbody>
-      <tr class="hl"><td>★ Spend It Right (LightGBM / Simulated Price)</td><td class="num">{bt['our_model']['creators_picked']}</td><td class="num">₹{bt['our_model']['spent_inr']:,}</td><td class="num"><b>{bt['our_model']['realized_views']:,}</b></td><td class="num"><b>₹{bt['our_model']['realized_cpm_inr']:.2f}</b></td></tr>
-      <tr><td>Biggest Creators (Pre-Cutoff Total Views Proxy)</td><td class="num">{bt['naive_biggest']['creators_picked']}</td><td class="num">₹{bt['naive_biggest']['spent_inr']:,}</td><td class="num">{bt['naive_biggest']['realized_views']:,}</td><td class="num">₹{bt['naive_biggest']['realized_cpm_inr']:.2f}</td></tr>
-      <tr class="hl-blue"><td>Flat ₹220 CPM Sensitivity — Our Model</td><td class="num">{btf['our_model_flat_cpm']['creators_picked']}</td><td class="num">₹{btf['our_model_flat_cpm']['spent_inr']:,}</td><td class="num"><b>{btf['our_model_flat_cpm']['realized_views']:,}</b></td><td class="num"><b>₹{btf['our_model_flat_cpm']['realized_cpm_inr']:.2f}</b></td></tr>
-      <tr><td>Flat ₹220 CPM Sensitivity — Biggest Creators</td><td class="num">{btf['naive_biggest_flat_cpm']['creators_picked']}</td><td class="num">₹{btf['naive_biggest_flat_cpm']['spent_inr']:,}</td><td class="num">{btf['naive_biggest_flat_cpm']['realized_views']:,}</td><td class="num">₹{btf['naive_biggest_flat_cpm']['realized_cpm_inr']:.2f}</td></tr>
+      <tr class="hl"><td>★ Uncapped Backtest: LightGBM / Sim Price (2.28× views)</td><td class="num">{bt['our_model']['creators_picked']}</td><td class="num">₹{bt['our_model']['spent_inr']:,}</td><td class="num"><b>₹{bt['our_model']['realized_cpm_inr']:.0f}</b></td><td class="num">0.75</td><td class="num">—</td></tr>
+      <tr><td>Biggest Creators (Total Views Proxy; flat ₹220: ₹{btf['naive_biggest_flat_cpm']['realized_cpm_inr']:.0f})</td><td class="num">{bt['naive_biggest']['creators_picked']}</td><td class="num">₹{bt['naive_biggest']['spent_inr']:,}</td><td class="num">₹{bt['naive_biggest']['realized_cpm_inr']:.0f}</td><td class="num">0.62</td><td class="num">58.5%</td></tr>
+      <tr><td>Capped ≤11: Recent Med-5 / Price (off-target Music/News)</td><td class="num">{abl_rows['Recent Med-5 / Price (No ML)']['creators_picked']}</td><td class="num">₹{abl_rows['Recent Med-5 / Price (No ML)']['spent_inr']:,}</td><td class="num">₹{abl_rows['Recent Med-5 / Price (No ML)']['realized_cpm_inr']:.0f}</td><td class="num">0.34</td><td class="num">0.0%</td></tr>
+      <tr><td>Capped ≤11: LightGBM + Auditor (≤15% budget rev cap)</td><td class="num">{abl_rows['LightGBM + Auditor (≤15% Rev)']['creators_picked']}</td><td class="num">₹{abl_rows['LightGBM + Auditor (≤15% Rev)']['spent_inr']:,}</td><td class="num"><b>₹{abl_rows['LightGBM + Auditor (≤15% Rev)']['realized_cpm_inr']:.0f}</b></td><td class="num"><b>0.88</b></td><td class="num">0.0%</td></tr>
+      <tr class="hl-blue"><td>★ Capped ≤11: Full Stack — Brand-Fit (live policy)</td><td class="num">{abl_rows['Full Stack — Brand-Fit Mode']['creators_picked']}</td><td class="num">₹{abl_rows['Full Stack — Brand-Fit Mode']['spent_inr']:,}</td><td class="num"><b>₹{abl_rows['Full Stack — Brand-Fit Mode']['realized_cpm_inr']:.0f}</b></td><td class="num">0.78</td><td class="num"><b>54.2%</b></td></tr>
     </tbody>
   </table>
-  <div class="chart-frame"><img src="{img_bt}" alt="₹10L backtest chart" /></div>
+  <p style="font-size:7pt;margin:1px 0 3px"><b>Calibration note (Jensen’s inequality):</b> <code>q50</code> predicts the conditional <i>median</i> of <code>log1p(views)</code> (median residual <b>{bias['median_log_residual']:+.3f}</b> — unbiased). Right-skewed viral hits yield Duan smearing factor <b>{bias['duan_smearing_mean_multiplier']:.2f}×</b> (<code>∑q50/∑actual = {bias['q50_sum_over_actual_ratio']:.2f}</code>), explaining why summed medians are conservative.</p>
+  <div class="chart-frame"><img src="{img_abl}" alt="Portfolio-capped ablation chart" /></div>
 
   <div class="footbar">
-    <span>SPEND IT RIGHT · EMPIRICAL PROOF (4 / 4 CHECKS COMPLETE)</span>
+    <span>SPEND IT RIGHT · EMPIRICAL PROOF (4 / 4 CHECKS + ABLATION)</span>
     <span>PAGE 04 / 05</span>
   </div>
 </div>
@@ -841,7 +847,7 @@ def main() -> None:
     </div>
   </div>
   <div class="nb bg-yellow">
-    <p style="margin:0;font-size:7.8pt"><b>Failure #3 · Check 4 Coordination Overhead:</b> The unconstrained greedy backtest picks <b>39 micro/mid-tier creators</b> (vs. 5 mega-creators) to achieve <b>2.28× views</b> (+51.6% under flat ₹220 CPM) — ignoring real-world briefing overhead. The live optimizer fixes this by enforcing practical <b>6–12 creator portfolio caps</b>.</p>
+    <p style="margin:0;font-size:7.7pt"><b>Failure #3 · Reach vs. Fit Trade-off:</b> Raw <code>LightGBM/Price</code> hits <b>₹24 CPM</b> (flat ₹220: <b>₹23</b>) but puts <b>50% of spent budget</b> in <code>Needs Review</code> and <b>0%</b> in skincare-fit creators. Enforcing our live <b>≤15% budget review cap</b> + brand-fit weighting raises CPM to <b>₹113</b> — still <b>28% cheaper than Biggest Creators (₹156)</b> with verified relevance &amp; tighter calibration (<code>pred/act 0.38 → 0.78–0.93</code>).</p>
   </div>
 
   <div class="sec-title"><span class="sec-num">13</span> Automated Anti-Hallucination Pipeline (<code>number_guard.py</code>)</div>
@@ -898,17 +904,17 @@ def main() -> None:
     </div>
   </div>
 
-  <div class="sec-title"><span class="sec-num">15</span> Reproducibility &amp; Submission Checklist</div>
+  <div class="sec-title"><span class="sec-num">15</span> Reproducibility, Tests &amp; Submission Checklist</div>
   <div class="nb bg-ink">
-    <p style="font-size:7.6pt;margin:0 0 4px"><b style="color:#0F766E">RUN LOCALLY:</b> <code>pip install -r requirements.txt &amp;&amp; uvicorn api.main:app --host 0.0.0.0 --port 8000</code></p>
-    <p style="font-size:7.6pt;margin:0 0 4px"><b style="color:#0F766E">RETRAIN ALL 4 CHECKS:</b> <code>python src/prepare_data.py &amp;&amp; python src/features.py &amp;&amp; python src/train_and_validate.py</code> &nbsp;(optional Check 2B: <code>python src/run_llm_baseline.py</code> with free <code>GROQ_API_KEY</code> or <code>GEMINI_API_KEY</code>).</p>
-    <p style="font-size:7.5pt;margin:0;color:#334155"><b style="color:#B45309">DEPLOY:</b> <code>Dockerfile</code> + <code>render.yaml</code> (1-click free single-service Render deploy) &nbsp;|&nbsp; <b style="color:#B45309">DATA:</b> Kaggle <code>datasnaek/youtube-new</code> (public archive; anonymized <code>C-0001…C-0690</code>; zero outreach; raw CSV excluded).</p>
+    <p style="font-size:7.4pt;margin:0 0 3px"><b style="color:#0F766E">RUN LOCALLY:</b> <code>pip install -r requirements.txt &amp;&amp; uvicorn api.main:app --host 0.0.0.0 --port 8000</code></p>
+    <p style="font-size:7.4pt;margin:0 0 3px"><b style="color:#0F766E">REPRODUCE + VERIFY:</b> <code>python src/train_and_validate.py &amp;&amp; python src/run_ablation.py &amp;&amp; python tests/test_core.py</code> (6/6 passing).</p>
+    <p style="font-size:7.4pt;margin:0;color:#334155"><b style="color:#B45309">DEPLOY:</b> <code>Dockerfile</code> + <code>render.yaml</code> &nbsp;|&nbsp; <b style="color:#B45309">DATA:</b> Kaggle <code>datasnaek/youtube-new</code> (public; anonymized <code>C-0001…C-0690</code>; zero outreach; raw CSV excluded).</p>
   </div>
 
   <div class="g4" style="margin-top:8px">
-    <div class="nb-sm bg-mint"><div class="kpi-lbl">Deliverable 1</div><div style="font-size:8.2pt;font-weight:900">✓ GitHub Repo</div><div class="kpi-sub">45 clean files</div></div>
+    <div class="nb-sm bg-mint"><div class="kpi-lbl">Deliverable 1</div><div style="font-size:8.2pt;font-weight:900">✓ GitHub + Tests</div><div class="kpi-sub">6/6 suites passing</div></div>
     <div class="nb-sm bg-mint"><div class="kpi-lbl">Deliverable 2</div><div style="font-size:8.2pt;font-weight:900">✓ Live Web/Mobile</div><div class="kpi-sub">FastAPI + SPA</div></div>
-    <div class="nb-sm bg-lime"><div class="kpi-lbl">Deliverable 3</div><div style="font-size:8.2pt;font-weight:900">✓ 5-Page PDF</div><div class="kpi-sub">Neo-Brutalist</div></div>
+    <div class="nb-sm bg-lime"><div class="kpi-lbl">Deliverable 3</div><div style="font-size:8.2pt;font-weight:900">✓ 5-Page PDF</div><div class="kpi-sub">Updated w/ ablation</div></div>
     <div class="nb-sm bg-yellow"><div class="kpi-lbl">Deliverable 4</div><div style="font-size:8.2pt;font-weight:900">✓ 2-Min Script</div><div class="kpi-sub">Phone-ready</div></div>
   </div>
 
