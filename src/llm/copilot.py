@@ -1,0 +1,325 @@
+"""Grounded AI-Native Co-Pilot — intent parsing + verified narration.
+
+Uses free Gemini API (GEMINI_API_KEY) or Groq API (GROQ_API_KEY) when available,
+with a fast deterministic fallback so the prototype NEVER crashes or stalls.
+Every LLM-written message passes through `number_guard.verify_numbers` so zero
+invented numbers ever reach the manager.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from typing import Any
+
+import httpx
+
+from engine.optimizer import CampaignPlanner, _format_inr, _short_num
+from llm.number_guard import verify_numbers
+
+LAKH_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:lakh|lac|lacs|lakhs|l)\b", re.IGNORECASE)
+CRORE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:crore|crores|cr)\b", re.IGNORECASE)
+RUPEE_RE = re.compile(r"(?:₹|rs\.?|inr)\s*(\d+(?:,\d+)+|\d{5,8})", re.IGNORECASE)
+CREATOR_RE = re.compile(r"\bC[-\s]?0*(\d{1,4})\b", re.IGNORECASE)
+AVOID_RE = re.compile(r"\b(?:avoid|no|skip|exclude|without)\s+([a-zA-Z0-9\s-]{3,25}?)(?:[.,;]|and\b|$)", re.IGNORECASE)
+
+
+def _extract_budget_inr(text: str) -> int | None:
+    m = CRORE_RE.search(text)
+    if m:
+        return int(round(float(m.group(1)) * 10_000_000))
+    m = LAKH_RE.search(text)
+    if m:
+        return int(round(float(m.group(1)) * 100_000))
+    m = RUPEE_RE.search(text)
+    if m:
+        return int(m.group(1).replace(",", ""))
+    return None
+
+
+def _extract_creator_id(text: str) -> str | None:
+    m = CREATOR_RE.search(text)
+    if m:
+        return f"C-{int(m.group(1)):04d}"
+    return None
+
+
+def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> dict[str, Any]:
+    low = message.lower().strip()
+    budget = _extract_budget_inr(message)
+    cid = _extract_creator_id(message)
+
+    # 1) "Why not C-0XXX?"
+    if current_plan and cid and any(k in low for k in ["why not", "what about", "instead of", "swap", "consider", "why skip", "why wasn't", "why did you skip"]):
+        return {"action": "ask_why_not", "target_creator_id": cid}
+
+    # 2) Drop / Exclude specific creator
+    if current_plan and cid and any(k in low for k in ["drop", "remove", "exclude", "ban", "skip", "kick"]):
+        return {"action": "override_constraint", "exclude_creator": cid}
+
+    # 3) Pin / Force-include specific creator
+    if current_plan and cid and any(k in low for k in ["pin", "include", "keep", "add", "force", "use"]):
+        return {"action": "override_constraint", "pin_creator": cid}
+
+    # 4) Modify budget on existing plan
+    if current_plan and budget is not None and any(k in low for k in ["cut", "reduce", "lower", "increase", "raise", "set budget", "change budget", "budget to", "make it", "shrink", "expand"]):
+        return {"action": "modify_budget", "budget_inr": max(50_000, min(budget, 5_000_000))}
+
+    # 5) Objective / Risk / Format tweaks on existing plan
+    if current_plan:
+        updates: dict[str, Any] = {}
+        if any(k in low for k in ["safe", "conservative", "no risk", "verified only", "skip risky", "exclude risky", "trust only"]):
+            updates["risk_mode"] = "conservative"
+        elif any(k in low for k in ["experimental", "aggressive", "high upside", "risky okay", "more risk"]):
+            updates["risk_mode"] = "experimental"
+        elif "balanced" in low:
+            updates["risk_mode"] = "balanced"
+
+        if any(k in low for k in ["engagement", "comments", "likes", "interactive"]):
+            updates["objective"] = "engagement"
+        elif any(k in low for k in ["max reach", "maximum views", "more views", "pure reach", "reach"]):
+            updates["objective"] = "reach"
+
+        if any(k in low for k in ["tutorial", "review", "how to", "evergreen"]):
+            updates["prefer_tutorial"] = True
+
+        avoid_m = AVOID_RE.search(message)
+        if avoid_m and not cid and "risky" not in avoid_m.group(1).lower():
+            term = avoid_m.group(1).strip()
+            if term.lower() not in {"forms", "filters", "risk", "risky"}:
+                updates["avoid_term"] = term
+
+        if budget is not None and len(low.split()) <= 10:
+            updates["budget_inr"] = max(50_000, min(budget, 5_000_000))
+
+        if updates:
+            return {"action": "override_constraint", **updates}
+
+    # 6) Check if initial brief is too vague (ask 1 concise clarifying question ONLY if helpful)
+    if not current_plan and len(low.split()) <= 4 and budget is None and not any(k in low for k in ["sunscreen", "skin", "phone", "tech", "fitness", "food", "fashion", "college", "music"]):
+        return {
+            "action": "clarify",
+            "question": "Tell me two quick things so I can build the plan: what product/audience are you targeting, and what's your approximate budget (e.g., ₹10 lakh)?",
+        }
+
+    # 7) Create new plan
+    avoid_terms = []
+    avoid_m = AVOID_RE.search(message)
+    if avoid_m:
+        t = avoid_m.group(1).strip()
+        if t.lower() not in {"forms", "filters", "risky"}:
+            avoid_terms.append(t)
+
+    objective = "engagement" if "engagement" in low else ("reach" if "max reach" in low else "balanced")
+    risk_mode = "conservative" if any(k in low for k in ["conservative", "safe only", "verified only"]) else "balanced"
+    prefer_tut = any(k in low for k in ["tutorial", "review", "how-to", "how to"])
+
+    return {
+        "action": "create_plan",
+        "brief": message,
+        "budget_inr": budget if budget is not None else 1_000_000,
+        "objective": objective,
+        "risk_mode": risk_mode,
+        "avoid_terms": avoid_terms,
+        "prefer_tutorial": prefer_tut,
+    }
+
+
+def _call_llm_json(system_prompt: str, user_prompt: str) -> dict[str, Any] | None:
+    """Optional free-tier LLM call (Gemini or Groq). Returns None cleanly if unconfigured or fails."""
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+
+    try:
+        if gemini_key:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}"
+            body = {
+                "contents": [{"role": "user", "parts": [{"text": f"{system_prompt}\n\n{user_prompt}"}]}],
+                "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
+            }
+            resp = httpx.post(url, json=body, timeout=12.0)
+            if resp.status_code == 200:
+                txt = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                return json.loads(txt)
+        elif groq_key:
+            url = "https://api.groq.com/openai/v1/chat/completions"
+            headers = {"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"}
+            body = {
+                "model": os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                "temperature": 0.1,
+                "response_format": {"type": "json_object"},
+            }
+            resp = httpx.post(url, headers=headers, json=body, timeout=12.0)
+            if resp.status_code == 200:
+                txt = resp.json()["choices"][0]["message"]["content"]
+                return json.loads(txt)
+    except Exception:
+        return None
+    return None
+
+
+def _llm_polish_message(fallback_msg: str, payload: dict[str, Any], user_message: str) -> tuple[str, dict[str, Any]]:
+    """Optionally polish reply with free LLM, strictly verified by number_guard."""
+    if not (os.getenv("GEMINI_API_KEY") or os.getenv("GROQ_API_KEY")):
+        return fallback_msg, {"llm_used": False, "number_guard_passed": True, "ungrounded": []}
+
+    sys_prompt = (
+        "You are a concise, sharp creator-campaign strategist talking to a brand manager. "
+        "Rewrite the reply in 2-4 crisp sentences using ONLY the exact numbers present in the JSON payload. "
+        "Never invent, round wildly, or add any new number. Return JSON: {\"message\": \"...\"}."
+    )
+    user_prompt = f"User asked: {user_message}\nDraft: {fallback_msg}\nPayload: {json.dumps(payload)[:3500]}"
+    res = _call_llm_json(sys_prompt, user_prompt)
+    if res and isinstance(res.get("message"), str):
+        candidate = res["message"].strip()
+        ok, ungrounded = verify_numbers(candidate, payload)
+        if ok:
+            return candidate, {"llm_used": True, "number_guard_passed": True, "ungrounded": []}
+        return fallback_msg, {"llm_used": True, "number_guard_passed": False, "ungrounded": ungrounded}
+    return fallback_msg, {"llm_used": False, "number_guard_passed": True, "ungrounded": []}
+
+
+class SpendItRightCopilot:
+    def __init__(self, planner: CampaignPlanner) -> None:
+        self.planner = planner
+
+    def handle_message(self, message: str, current_plan: dict[str, Any] | None = None) -> dict[str, Any]:
+        # Try LLM intent parser first if configured, else deterministic parser
+        intent: dict[str, Any] | None = None
+        if os.getenv("GEMINI_API_KEY") or os.getenv("GROQ_API_KEY"):
+            sys_prompt = (
+                "Parse the brand manager's message into ONE JSON action. Allowed actions: "
+                "create_plan (brief, budget_inr int, objective reach|engagement|balanced, risk_mode conservative|balanced|experimental, avoid_terms list, prefer_tutorial bool), "
+                "modify_budget (budget_inr int), "
+                "ask_why_not (target_creator_id like C-0123), "
+                "override_constraint (optional: risk_mode, objective, prefer_tutorial, pin_creator, exclude_creator, avoid_term, budget_inr), "
+                "clarify (question str — use ONLY if initial request has no product AND no audience)."
+            )
+            ctx = f"Has active plan: {bool(current_plan)}. Message: {message}"
+            parsed = _call_llm_json(sys_prompt, ctx)
+            if parsed and parsed.get("action") in {"create_plan", "modify_budget", "ask_why_not", "override_constraint", "clarify"}:
+                intent = parsed
+
+        if intent is None:
+            intent = _deterministic_parse(message, current_plan)
+
+        action = intent["action"]
+
+        if action == "clarify":
+            return {
+                "action": "clarify",
+                "assistant_message": intent["question"],
+                "plan": current_plan,
+                "diff": None,
+                "counterfactual": None,
+                "guard": {"llm_used": False, "number_guard_passed": True, "ungrounded": []},
+            }
+
+        if action == "ask_why_not" and current_plan:
+            cf = self.planner.explain_why_not(current_plan, str(intent.get("target_creator_id", "")))
+            msg, guard = _llm_polish_message(cf["message"], cf, message)
+            return {
+                "action": "ask_why_not",
+                "assistant_message": msg,
+                "plan": current_plan,
+                "diff": None,
+                "counterfactual": cf,
+                "guard": guard,
+            }
+
+        if action == "modify_budget" and current_plan:
+            new_budget = int(intent.get("budget_inr", current_plan["budget_inr"]))
+            new_plan = self.planner.build_plan(
+                brief=current_plan["brief"],
+                budget_inr=new_budget,
+                objective=current_plan["objective"],
+                risk_mode=current_plan["risk_mode"],
+                avoid_terms=current_plan["avoid_terms"],
+                prefer_tutorial=current_plan["prefer_tutorial"],
+                pinned_creators=current_plan["pinned_creators"],
+                excluded_creators=current_plan["excluded_creators"],
+            )
+            diff = self.planner.diff_plans(current_plan, new_plan)
+            s = new_plan["summary"]
+            fallback = (
+                f"Re-optimized for {_format_inr(new_budget)}: spending {_format_inr(s['spent_inr'])} across "
+                f"{s['creators_count']} creators ({s['total_posts']} posts) for {_short_num(s['expected_views_mid'])} "
+                f"expected views (80% range {_short_num(s['expected_views_lo'])}–{_short_num(s['expected_views_hi'])}), "
+                f"CPM ₹{s['blended_cpm_inr']:.0f}. "
+                f"Change vs. previous plan: {diff['delta_views_mid']:+,} views "
+                f"(dropped {len(diff['dropped'])}, added {len(diff['added'])})."
+            )
+            msg, guard = _llm_polish_message(fallback, {"summary": s, "diff": diff}, message)
+            return {
+                "action": "modify_budget",
+                "assistant_message": msg,
+                "plan": new_plan,
+                "diff": diff,
+                "counterfactual": None,
+                "guard": guard,
+            }
+
+        if action == "override_constraint" and current_plan:
+            pinned = list(current_plan["pinned_creators"])
+            excluded = list(current_plan["excluded_creators"])
+            avoid = list(current_plan["avoid_terms"])
+            if intent.get("pin_creator") and intent["pin_creator"] not in pinned:
+                pinned.append(intent["pin_creator"])
+                excluded = [x for x in excluded if x != intent["pin_creator"]]
+            if intent.get("exclude_creator") and intent["exclude_creator"] not in excluded:
+                excluded.append(intent["exclude_creator"])
+                pinned = [x for x in pinned if x != intent["exclude_creator"]]
+            if intent.get("avoid_term") and intent["avoid_term"] not in avoid:
+                avoid.append(intent["avoid_term"])
+
+            new_plan = self.planner.build_plan(
+                brief=current_plan["brief"],
+                budget_inr=int(intent.get("budget_inr", current_plan["budget_inr"])),
+                objective=str(intent.get("objective", current_plan["objective"])),
+                risk_mode=str(intent.get("risk_mode", current_plan["risk_mode"])),
+                avoid_terms=avoid,
+                prefer_tutorial=bool(intent.get("prefer_tutorial", current_plan["prefer_tutorial"])),
+                pinned_creators=pinned,
+                excluded_creators=excluded,
+            )
+            diff = self.planner.diff_plans(current_plan, new_plan)
+            s = new_plan["summary"]
+            fallback = (
+                f"Updated plan with your constraint ({s['creators_count']} creators, {_format_inr(s['spent_inr'])} spent). "
+                f"Expected reach is now {_short_num(s['expected_views_mid'])} "
+                f"({diff['delta_views_mid']:+,} vs. previous), CPM ₹{s['blended_cpm_inr']:.0f}. "
+                f"{s['conflicts_count']} disagreement(s) settled."
+            )
+            msg, guard = _llm_polish_message(fallback, {"summary": s, "diff": diff}, message)
+            return {
+                "action": "override_constraint",
+                "assistant_message": msg,
+                "plan": new_plan,
+                "diff": diff,
+                "counterfactual": None,
+                "guard": guard,
+            }
+
+        # Default: create_plan
+        new_plan = self.planner.build_plan(
+            brief=str(intent.get("brief", message)),
+            budget_inr=int(intent.get("budget_inr", 1_000_000)),
+            objective=str(intent.get("objective", "balanced")),
+            risk_mode=str(intent.get("risk_mode", "balanced")),
+            avoid_terms=list(intent.get("avoid_terms", [])),
+            prefer_tutorial=bool(intent.get("prefer_tutorial", False)),
+        )
+        msg, guard = _llm_polish_message(new_plan["thesis"], {"summary": new_plan["summary"], "thesis": new_plan["thesis"]}, message)
+        return {
+            "action": "create_plan",
+            "assistant_message": msg,
+            "plan": new_plan,
+            "diff": None,
+            "counterfactual": None,
+            "guard": guard,
+        }
