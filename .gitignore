@@ -1,0 +1,16 @@
+# Secrets & environment
+.env
+*.env.local
+
+# Python virtual environment & caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Raw un-anonymized public download (never commit raw creator names!)
+data/raw/
+
+# OS files
+.DS_Store
+Thumbs.db
