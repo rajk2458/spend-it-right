@@ -1,5 +1,6 @@
 # Spend It Right — AI-Native Creator Campaign Co-Pilot (2026 Research Edition)
 
+
 **EnCode (Code to Innovate) · UDGAM '27 (E-Cell IIT Guwahati) × Live2.ai**
 
 Instead of searching databases, setting filters, and guessing, a brand manager states a plain-English goal and budget (e.g., *"Sunscreen for college students, ₹10 lakh."*). **Spend It Right** turns that sentence into a calibrated, audited, risk-adjusted creator spending plan — trained on **31,155 real 2024–2026 Indian YouTube videos & Shorts** *(everyday non-trending uploads + Shorts ≤180s)*, validated across **both strict temporal holdout AND zero-overlap 5-fold creator-grouped CV**, monitored by a **statistical drift engine**, enriched with an independent **7,110-comment spam-entropy & Hinglish sentiment benchmark**, and verified by **17/17 automated test suites**.
