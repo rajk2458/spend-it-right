@@ -1,0 +1,303 @@
+{
+  "dataset": "2024-2026 Indian YouTube + Shorts",
+  "t_today": "2026-11-13",
+  "budget_inr": 1000000,
+  "max_creators_cap": 15,
+  "briefs": {
+    "sunscreen": {
+      "label": "Sunscreen (Skincare)",
+      "brief": "We are launching a sunscreen for college students and we have \u20b910 lakh.",
+      "variants": {
+        "full": {
+          "creators_picked": 15,
+          "spent_inr": 340000,
+          "budget_utilization_pct": 34.0,
+          "predicted_views": 4428251,
+          "realized_views": 13422723,
+          "realized_cpm_inr": 25.3,
+          "core_adj_fit_spend_pct": 100.0,
+          "needs_review_budget_pct": 1.0,
+          "label": "Full Pipeline",
+          "variant_key": "full",
+          "jaccard_vs_full": 1.0,
+          "picks_changed_vs_full": 0
+        },
+        "no_trend": {
+          "creators_picked": 15,
+          "spent_inr": 340000,
+          "budget_utilization_pct": 34.0,
+          "predicted_views": 4428251,
+          "realized_views": 13422723,
+          "realized_cpm_inr": 25.3,
+          "core_adj_fit_spend_pct": 100.0,
+          "needs_review_budget_pct": 1.0,
+          "label": "Without Trend Scout",
+          "variant_key": "no_trend",
+          "jaccard_vs_full": 1.0,
+          "picks_changed_vs_full": 0
+        },
+        "no_auditor": {
+          "creators_picked": 15,
+          "spent_inr": 345000,
+          "budget_utilization_pct": 34.5,
+          "predicted_views": 4576931,
+          "realized_views": 13529840,
+          "realized_cpm_inr": 25.5,
+          "core_adj_fit_spend_pct": 100.0,
+          "needs_review_budget_pct": 2.5,
+          "label": "Without Auditor",
+          "variant_key": "no_auditor",
+          "jaccard_vs_full": 0.88,
+          "picks_changed_vs_full": 2
+        },
+        "no_brandfit": {
+          "creators_picked": 15,
+          "spent_inr": 370000,
+          "budget_utilization_pct": 37.0,
+          "predicted_views": 5250106,
+          "realized_views": 15342541,
+          "realized_cpm_inr": 24.1,
+          "core_adj_fit_spend_pct": 79.7,
+          "needs_review_budget_pct": 2.5,
+          "label": "Without Brand-Fit",
+          "variant_key": "no_brandfit",
+          "jaccard_vs_full": 0.43,
+          "picks_changed_vs_full": 12
+        },
+        "ml_only": {
+          "creators_picked": 15,
+          "spent_inr": 285000,
+          "budget_utilization_pct": 28.5,
+          "predicted_views": 4601186,
+          "realized_views": 15032841,
+          "realized_cpm_inr": 19.0,
+          "core_adj_fit_spend_pct": 68.4,
+          "needs_review_budget_pct": 7.5,
+          "label": "ML Only",
+          "variant_key": "ml_only",
+          "jaccard_vs_full": 0.36,
+          "picks_changed_vs_full": 14
+        },
+        "med5": {
+          "creators_picked": 15,
+          "spent_inr": 320000,
+          "budget_utilization_pct": 32.0,
+          "predicted_views": 4606411,
+          "realized_views": 10739376,
+          "realized_cpm_inr": 29.8,
+          "core_adj_fit_spend_pct": 95.3,
+          "needs_review_budget_pct": 6.5,
+          "label": "Recent Med-5",
+          "variant_key": "med5",
+          "jaccard_vs_full": 0.3,
+          "picks_changed_vs_full": 16
+        }
+      },
+      "agent_sensitivity": {
+        "trend_scout_jaccard": 1.0,
+        "trend_scout_picks_changed": 0,
+        "auditor_jaccard": 0.88,
+        "auditor_review_delta_pp": 1.5,
+        "brand_fit_jaccard": 0.43,
+        "brand_fit_delta_pp": 20.3
+      }
+    },
+    "smartphone": {
+      "label": "Budget 5G Phone (Tech)",
+      "brief": "Launch a budget 5G smartphone review campaign for students with \u20b910 lakh.",
+      "variants": {
+        "full": {
+          "creators_picked": 12,
+          "spent_inr": 995000,
+          "budget_utilization_pct": 99.5,
+          "predicted_views": 5062717,
+          "realized_views": 12997159,
+          "realized_cpm_inr": 76.6,
+          "core_adj_fit_spend_pct": 99.0,
+          "needs_review_budget_pct": 1.0,
+          "label": "Full Pipeline",
+          "variant_key": "full",
+          "jaccard_vs_full": 1.0,
+          "picks_changed_vs_full": 0
+        },
+        "no_trend": {
+          "creators_picked": 12,
+          "spent_inr": 995000,
+          "budget_utilization_pct": 99.5,
+          "predicted_views": 5062717,
+          "realized_views": 12997159,
+          "realized_cpm_inr": 76.6,
+          "core_adj_fit_spend_pct": 99.0,
+          "needs_review_budget_pct": 1.0,
+          "label": "Without Trend Scout",
+          "variant_key": "no_trend",
+          "jaccard_vs_full": 1.0,
+          "picks_changed_vs_full": 0
+        },
+        "no_auditor": {
+          "creators_picked": 13,
+          "spent_inr": 995000,
+          "budget_utilization_pct": 99.5,
+          "predicted_views": 5028041,
+          "realized_views": 12981689,
+          "realized_cpm_inr": 76.6,
+          "core_adj_fit_spend_pct": 99.0,
+          "needs_review_budget_pct": 1.0,
+          "label": "Without Auditor",
+          "variant_key": "no_auditor",
+          "jaccard_vs_full": 0.79,
+          "picks_changed_vs_full": 3
+        },
+        "no_brandfit": {
+          "creators_picked": 15,
+          "spent_inr": 370000,
+          "budget_utilization_pct": 37.0,
+          "predicted_views": 5250106,
+          "realized_views": 15342541,
+          "realized_cpm_inr": 24.1,
+          "core_adj_fit_spend_pct": 0.0,
+          "needs_review_budget_pct": 2.5,
+          "label": "Without Brand-Fit",
+          "variant_key": "no_brandfit",
+          "jaccard_vs_full": 0.04,
+          "picks_changed_vs_full": 25
+        },
+        "ml_only": {
+          "creators_picked": 15,
+          "spent_inr": 285000,
+          "budget_utilization_pct": 28.5,
+          "predicted_views": 4601186,
+          "realized_views": 15032841,
+          "realized_cpm_inr": 19.0,
+          "core_adj_fit_spend_pct": 0.0,
+          "needs_review_budget_pct": 7.5,
+          "label": "ML Only",
+          "variant_key": "ml_only",
+          "jaccard_vs_full": 0.04,
+          "picks_changed_vs_full": 25
+        },
+        "med5": {
+          "creators_picked": 15,
+          "spent_inr": 320000,
+          "budget_utilization_pct": 32.0,
+          "predicted_views": 4606411,
+          "realized_views": 10739376,
+          "realized_cpm_inr": 29.8,
+          "core_adj_fit_spend_pct": 0.0,
+          "needs_review_budget_pct": 6.5,
+          "label": "Recent Med-5",
+          "variant_key": "med5",
+          "jaccard_vs_full": 0.04,
+          "picks_changed_vs_full": 25
+        }
+      },
+      "agent_sensitivity": {
+        "trend_scout_jaccard": 1.0,
+        "trend_scout_picks_changed": 0,
+        "auditor_jaccard": 0.79,
+        "auditor_review_delta_pp": 0.0,
+        "brand_fit_jaccard": 0.04,
+        "brand_fit_delta_pp": 99.0
+      }
+    },
+    "protein": {
+      "label": "Protein Snack (Fitness)",
+      "brief": "Healthy high-protein snack for gym and fitness beginners with \u20b910 lakh.",
+      "variants": {
+        "full": {
+          "creators_picked": 15,
+          "spent_inr": 470000,
+          "budget_utilization_pct": 47.0,
+          "predicted_views": 5685220,
+          "realized_views": 15449564,
+          "realized_cpm_inr": 30.4,
+          "core_adj_fit_spend_pct": 100.0,
+          "needs_review_budget_pct": 2.5,
+          "label": "Full Pipeline",
+          "variant_key": "full",
+          "jaccard_vs_full": 1.0,
+          "picks_changed_vs_full": 0
+        },
+        "no_trend": {
+          "creators_picked": 15,
+          "spent_inr": 470000,
+          "budget_utilization_pct": 47.0,
+          "predicted_views": 5685220,
+          "realized_views": 15449564,
+          "realized_cpm_inr": 30.4,
+          "core_adj_fit_spend_pct": 100.0,
+          "needs_review_budget_pct": 2.5,
+          "label": "Without Trend Scout",
+          "variant_key": "no_trend",
+          "jaccard_vs_full": 1.0,
+          "picks_changed_vs_full": 0
+        },
+        "no_auditor": {
+          "creators_picked": 15,
+          "spent_inr": 435000,
+          "budget_utilization_pct": 43.5,
+          "predicted_views": 5442113,
+          "realized_views": 14779122,
+          "realized_cpm_inr": 29.4,
+          "core_adj_fit_spend_pct": 100.0,
+          "needs_review_budget_pct": 3.5,
+          "label": "Without Auditor",
+          "variant_key": "no_auditor",
+          "jaccard_vs_full": 0.88,
+          "picks_changed_vs_full": 2
+        },
+        "no_brandfit": {
+          "creators_picked": 15,
+          "spent_inr": 370000,
+          "budget_utilization_pct": 37.0,
+          "predicted_views": 5250106,
+          "realized_views": 15342541,
+          "realized_cpm_inr": 24.1,
+          "core_adj_fit_spend_pct": 79.7,
+          "needs_review_budget_pct": 2.5,
+          "label": "Without Brand-Fit",
+          "variant_key": "no_brandfit",
+          "jaccard_vs_full": 0.58,
+          "picks_changed_vs_full": 8
+        },
+        "ml_only": {
+          "creators_picked": 15,
+          "spent_inr": 285000,
+          "budget_utilization_pct": 28.5,
+          "predicted_views": 4601186,
+          "realized_views": 15032841,
+          "realized_cpm_inr": 19.0,
+          "core_adj_fit_spend_pct": 68.4,
+          "needs_review_budget_pct": 7.5,
+          "label": "ML Only",
+          "variant_key": "ml_only",
+          "jaccard_vs_full": 0.43,
+          "picks_changed_vs_full": 12
+        },
+        "med5": {
+          "creators_picked": 15,
+          "spent_inr": 320000,
+          "budget_utilization_pct": 32.0,
+          "predicted_views": 4606411,
+          "realized_views": 10739376,
+          "realized_cpm_inr": 29.8,
+          "core_adj_fit_spend_pct": 95.3,
+          "needs_review_budget_pct": 6.5,
+          "label": "Recent Med-5",
+          "variant_key": "med5",
+          "jaccard_vs_full": 0.43,
+          "picks_changed_vs_full": 12
+        }
+      },
+      "agent_sensitivity": {
+        "trend_scout_jaccard": 1.0,
+        "trend_scout_picks_changed": 0,
+        "auditor_jaccard": 0.88,
+        "auditor_review_delta_pp": 1.0,
+        "brand_fit_jaccard": 0.58,
+        "brand_fit_delta_pp": 20.3
+      }
+    }
+  },
+  "honest_takeaway": "Across all 3 contrasting D2C briefs, Brand-Fit and Campaign Auditor consistently drive the largest portfolio quality gains (precision & flagged-risk reduction). Trend Scout acts as a bounded velocity tie-breaker: report exact Jaccard honestly on every brief rather than exaggerating its effect."
+}

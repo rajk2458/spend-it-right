@@ -819,6 +819,37 @@
           </tr>`
         )
         .join("");
+      const mb = r.multibrief_ablation;
+      let mbHtml = "";
+      if (mb && mb.briefs) {
+        const mbRows = Object.values(mb.briefs)
+          .map((b) => {
+            const vf = b.variants.full;
+            const s = b.agent_sensitivity;
+            return `<tr>
+              <td><strong>${esc(b.label)}</strong></td>
+              <td class="num">₹${Math.round(vf.realized_cpm_inr)}</td>
+              <td class="num">${vf.core_adj_fit_spend_pct}%</td>
+              <td class="num">${Number(s.trend_scout_jaccard).toFixed(2)}</td>
+              <td class="num">${Number(s.auditor_jaccard).toFixed(2)}</td>
+              <td class="num">${Number(s.brand_fit_jaccard).toFixed(2)}</td>
+            </tr>`;
+          })
+          .join("");
+        mbHtml = `
+          <div class="proof-section">
+            <h3>Multi-Brief Controlled Ablation (3 Contrasting D2C Briefs)</h3>
+            <p>Shows honestly where each agent changes the top-15 picks (lower Jaccard = stronger shift).</p>
+            <table class="proof-table">
+              <thead><tr><th>Brief</th><th class="num">Full CPM</th><th class="num">Fit %</th><th class="num">J_Trend</th><th class="num">J_Audit</th><th class="num">J_Fit</th></tr></thead>
+              <tbody>${mbRows}</tbody>
+            </table>
+            <img class="proof-img" src="/api/plots/plot_multibrief_ablation_2026.png" alt="3-brief controlled ablation chart" style="margin-top:10px" />
+            <p style="font-size:11.5px;margin-top:6px;color:var(--ink-muted)"><strong>Honest finding:</strong> On all 3 briefs, <strong>Brand-Fit</strong> (+20.3pp to +99.0pp on-topic precision) and <strong>Auditor</strong> (J=0.79–0.88) drive selection changes; bounded Trend Scout kept J=1.00 as a conservative tie-breaker.</p>
+          </div>
+        `;
+      }
+
       body.innerHTML = `
         <div class="proof-section">
           <h3>Phase 3 — Controlled 6-Way Ablation + Ref (≤${abl.max_creators_cap} Creators)</h3>
@@ -830,6 +861,7 @@
           <img class="proof-img" src="/api/plots/plot_ablation_2026.png" alt="Controlled 6-way ablation chart" style="margin-top:10px" />
           <p style="font-size:11.5px;margin-top:8px;color:var(--ink-muted)"><strong>ROI disclosure:</strong> ${esc(abl.roi_disclaimer || "Higher predicted views do not guarantee higher real-world ROI.")}</p>
         </div>
+        ${mbHtml}
       `;
       return;
     }
@@ -1053,10 +1085,110 @@
     if (e.target.id === "why-modal") $("why-modal").classList.add("hidden");
   });
 
+  async function openRobustnessModal() {
+    if (!state.currentPlan) return;
+    $("robust-modal").classList.remove("hidden");
+    const body = $("robust-body");
+    body.innerHTML = `<p class="loading-text">Running 50 ±30% fee-shock optimizations &amp; binary-search walk-away bids…</p>`;
+    try {
+      const resp = await fetch("/api/robustness", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          current_plan: state.currentPlan,
+          n_trials: 50,
+          shock_pct: 0.30,
+          seed: 42,
+        }),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const d = await resp.json();
+      const s = d.stress_summary || {};
+      const sheet = d.walk_away_negotiation_sheet || [];
+      const rowsHtml = sheet
+        .map((r) => {
+          const tight = r.headroom_pct < 15;
+          const maxLabel = r.capped_at_search_limit ? `≥${fmtINR(r.walk_away_max_fee_inr)}` : fmtINR(r.walk_away_max_fee_inr);
+          return `<tr>
+            <td><strong>${esc(r.creator_id)}</strong><br /><span style="font-size:10px;color:var(--ink-muted)">${esc(r.primary_format)} · ${r.posts}p</span></td>
+            <td class="num">${fmtINR(r.simulated_fee_inr)}</td>
+            <td class="num"><strong>${maxLabel}</strong></td>
+            <td class="num"><span class="headroom-pill ${tight ? "headroom-tight" : ""}">+${r.headroom_pct}%</span></td>
+            <td>${r.backup_creator_id ? `<code>${esc(r.backup_creator_id)}</code>` : "Anchor"}</td>
+            <td style="font-size:11px;min-width:170px">${esc(r.audience_angle)}</td>
+          </tr>`;
+        })
+        .join("");
+
+      const negText = [
+        `SPEND IT RIGHT — NEGOTIATION & ±30% FEE-SHOCK SHEET`,
+        `Mean Retention (50 trials, ±30%): ${s.mean_retention_pct}% (min ${s.min_retention_pct}%)`,
+        `Core Anchors (≥75% retained): ${s.core_anchors_count} | Price-Sensitive (<50%): ${s.price_sensitive_count}`,
+        `CPM P10/P50/P90: ₹${s.cpm_p10_inr} / ₹${s.cpm_p50_inr} / ₹${s.cpm_p90_inr}`,
+        ``,
+        ...sheet.map(
+          (r) => `- ${r.creator_id} (${r.primary_format}, ${r.posts}p): Sim ${fmtINR(r.simulated_fee_inr)} | Walk-Away Max ${fmtINR(r.walk_away_max_fee_inr)} (+${r.headroom_pct}%) | Backup: ${r.backup_creator_id || "Anchor"} | ${r.audience_angle}`
+        ),
+      ].join("\n");
+
+      body.innerHTML = `
+        <div class="kpi-mini-grid">
+          <div class="kpi-mini"><div class="k-lbl">Mean Retention</div><div class="k-val">${s.mean_retention_pct}%</div></div>
+          <div class="kpi-mini"><div class="k-lbl">Core Anchors</div><div class="k-val">${s.core_anchors_count} / ${d.baseline_creators_count}</div></div>
+          <div class="kpi-mini"><div class="k-lbl">CPM P10–P90</div><div class="k-val">₹${Math.round(s.cpm_p10_inr)}–${Math.round(s.cpm_p90_inr)}</div></div>
+          <div class="kpi-mini"><div class="k-lbl">Views P10–P90</div><div class="k-val">${fmtShort(s.views_p10)}–${fmtShort(s.views_p90)}</div></div>
+          <div class="kpi-mini"><div class="k-lbl">Worst Retention</div><div class="k-val">${s.min_retention_pct}%</div></div>
+          <div class="kpi-mini"><div class="k-lbl">Price-Sensitive</div><div class="k-val">${s.price_sensitive_count}</div></div>
+        </div>
+        <p style="font-size:12px;color:var(--ink-secondary);margin:4px 0 8px">
+          <strong>Walk-Away Negotiation Sheet:</strong> Exact maximum fee per post before the optimizer replaces each creator with the listed backup. Audience angles come from the independent 7,110-comment category benchmark.
+        </p>
+        <div class="neg-table-wrap">
+          <table class="proof-table">
+            <thead><tr><th>Creator</th><th class="num">Sim Fee</th><th class="num">Max Bid</th><th class="num">Cushion</th><th>Backup</th><th>Audience Angle (Benchmark)</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+        <p style="font-size:11px;color:var(--ink-muted);margin:10px 0 0">${esc(d.disclaimer)}</p>
+        <div class="modal-actions">
+          <button type="button" class="btn-primary" id="btn-copy-neg">Copy Negotiation Sheet</button>
+          <button type="button" class="btn-secondary" id="btn-dl-neg">Export Robustness JSON</button>
+        </div>
+      `;
+      $("btn-copy-neg").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(negText);
+          toast("Negotiation sheet copied!");
+        } catch {
+          toast("Copy failed — export JSON instead.");
+        }
+      });
+      $("btn-dl-neg").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "spend-it-right-robustness.json";
+        a.click();
+        URL.revokeObjectURL(url);
+        toast("Downloaded spend-it-right-robustness.json");
+      });
+    } catch (err) {
+      body.innerHTML = `<p>Could not run robustness test — please retry.</p>`;
+      console.error(err);
+    }
+  }
+
   $("btn-approve-plan").addEventListener("click", openApproveModal);
   $("btn-close-approve").addEventListener("click", () => $("approve-modal").classList.add("hidden"));
   $("approve-modal").addEventListener("click", (e) => {
     if (e.target.id === "approve-modal") $("approve-modal").classList.add("hidden");
+  });
+
+  $("btn-stress-test")?.addEventListener("click", openRobustnessModal);
+  $("btn-close-robust")?.addEventListener("click", () => $("robust-modal").classList.add("hidden"));
+  $("robust-modal")?.addEventListener("click", (e) => {
+    if (e.target.id === "robust-modal") $("robust-modal").classList.add("hidden");
   });
 
   // Header snapshot metadata

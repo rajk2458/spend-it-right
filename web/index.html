@@ -126,6 +126,7 @@
           </div>
           <div class="exec-buttons">
             <button type="button" class="btn-secondary" id="btn-reset-plan">New Brief</button>
+            <button type="button" class="btn-secondary" id="btn-stress-test">±30% Stress &amp; Max Bids</button>
             <button type="button" class="btn-approve" id="btn-approve-plan">Approve Plan</button>
           </div>
         </div>
@@ -315,6 +316,22 @@
           <button type="button" class="btn-close" id="btn-close-approve" aria-label="Close brief">×</button>
         </div>
         <div class="modal-body" id="approve-body"></div>
+      </div>
+    </div>
+
+    <!-- Modal: Walk-Away Fees & ±30% Fee-Shock Stress Test -->
+    <div class="drawer-backdrop hidden" id="robust-modal">
+      <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="robust-title">
+        <div class="drawer-head">
+          <div>
+            <p class="eyebrow">Fee Robustness &amp; Execution Pack</p>
+            <h2 id="robust-title" class="drawer-title">±30% Stress Test &amp; Walk-Away Bids</h2>
+          </div>
+          <button type="button" class="btn-close" id="btn-close-robust" aria-label="Close stress test">×</button>
+        </div>
+        <div class="modal-body" id="robust-body">
+          <p class="loading-text">Running 50 perturbed optimizations…</p>
+        </div>
       </div>
     </div>
 

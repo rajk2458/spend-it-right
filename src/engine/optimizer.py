@@ -881,6 +881,185 @@ class CampaignPlanner:
             "new_cpm_inr": new_cpm,
         }
 
+    def analyze_robustness(
+        self,
+        current_plan: dict[str, Any],
+        n_trials: int = 50,
+        shock_pct: float = 0.30,
+        seed: int = 42,
+        comment_audit_by_cat: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Compute exact Walk-Away Max Fees + ±30% Fee-Shock Monte Carlo Stress Test.
+
+        Reuses a single _score_universe() pass so 50 perturbed allocations + binary-search
+        walk-away thresholds execute in well under 1 second with strict determinism.
+        """
+        budget_inr = int(current_plan["budget_inr"])
+        risk_mode = str(current_plan["risk_mode"])
+        pinned = list(current_plan.get("pinned_creators", []))
+        min_creators = int(current_plan.get("min_creators", 0))
+
+        eligible, _ = self._score_universe(
+            brief=current_plan["brief"],
+            budget_inr=budget_inr,
+            objective=current_plan["objective"],
+            risk_mode=risk_mode,
+            avoid_terms=current_plan.get("avoid_terms", []),
+            prefer_tutorial=bool(current_plan.get("prefer_tutorial", False)),
+            excluded_creators=current_plan.get("excluded_creators", []),
+            min_brand_fit=float(current_plan.get("min_brand_fit", 0.24)),
+            fee_overrides=current_plan.get("fee_overrides"),
+        )
+        base_sel, _ = self._allocate(eligible, budget_inr, pinned=pinned, min_creators=min_creators, risk_mode=risk_mode)
+        base_ids = [c["creator_id"] for c in base_sel]
+        base_id_set = set(base_ids)
+
+        def _alloc_with_prices(price_overrides: dict[str, int]) -> list[dict[str, Any]]:
+            mod = []
+            for r in eligible:
+                cid = r["creator_id"]
+                if cid in price_overrides:
+                    new_p = max(1_000, int(price_overrides[cid]))
+                    old_p = max(int(r["simulated_price_inr"]), 1)
+                    rc = dict(r)
+                    rc["simulated_price_inr"] = new_p
+                    rc["utility_per_inr"] = float(r["utility_per_inr"]) * (old_p / new_p)
+                    rc["exp_cpm_expected_inr"] = round(new_p / max(r["pred_views_mid"], 1.0) * 1000.0, 1)
+                    rc["exp_cpm_conservative_inr"] = round(new_p / max(r["pred_views_lo"], 1.0) * 1000.0, 1)
+                    mod.append(rc)
+                else:
+                    mod.append(r)
+            mod.sort(key=lambda x: x["utility_per_inr"], reverse=True)
+            sel, _ = self._allocate(mod, budget_inr, pinned=pinned, min_creators=min_creators, risk_mode=risk_mode)
+            return sel
+
+        # 1) Deterministic Walk-Away Max Fee per creator (binary search on [base_fee, 3.0x base_fee])
+        cat_notes = comment_audit_by_cat or {}
+        walk_away_rows: list[dict[str, Any]] = []
+        for c in base_sel[:15]:
+            cid = c["creator_id"]
+            base_fee = int(c["simulated_price_inr"])
+            hi_cap = int(min(budget_inr, max(base_fee * 3, base_fee + 25_000)))
+            lo, hi = base_fee, hi_cap
+            # Verify whether creator drops at hi_cap
+            sel_hi = _alloc_with_prices({cid: hi_cap})
+            ids_hi = {x["creator_id"] for x in sel_hi}
+            if cid in ids_hi:
+                max_fee = hi_cap
+                capped_at_max = True
+                backup_id = None
+            else:
+                capped_at_max = False
+                for _ in range(9):
+                    mid = (lo + hi) // 2
+                    if mid == lo or mid == hi:
+                        break
+                    ids_mid = {x["creator_id"] for x in _alloc_with_prices({cid: mid})}
+                    if cid in ids_mid:
+                        lo = mid
+                    else:
+                        hi = mid
+                max_fee = int(round(lo / 500.0) * 500)
+                sel_drop = _alloc_with_prices({cid: max(hi, base_fee + 1_000)})
+                added_alts = [x["creator_id"] for x in sel_drop if x["creator_id"] not in base_id_set]
+                backup_id = added_alts[0] if added_alts else None
+
+            headroom_pct = round((max_fee / max(base_fee, 1) - 1.0) * 100.0, 1)
+            cat_info = cat_notes.get(c["category_name"])
+            if cat_info and cat_info.get("videos_sampled", 0) >= 10:
+                scrutiny = cat_info.get("skeptic_flag_pct", 0)
+                hinglish = cat_info.get("lang_hinglish_pct", 0)
+                intent = cat_info.get("purchase_intent_pct", 0)
+                if scrutiny >= 10:
+                    angle = f"Address product proof & paid-promo clarity ({scrutiny}% scrutiny in {c['category_name']} benchmark)."
+                elif hinglish >= 30:
+                    angle = f"Use Hinglish comparison hook ({hinglish}% Hinglish, {intent}% intent in category benchmark)."
+                else:
+                    angle = f"Lead with clear demo/value ({intent}% intent in {c['category_name']} benchmark)."
+            else:
+                angle = f"Brief {c.get('primary_format', 'Long-form')} demo with clear disclosure."
+
+            walk_away_rows.append({
+                "creator_id": cid,
+                "category_name": c["category_name"],
+                "primary_format": c.get("primary_format", "Long-form"),
+                "posts": c["posts"],
+                "simulated_fee_inr": base_fee,
+                "walk_away_max_fee_inr": int(max_fee),
+                "headroom_pct": headroom_pct,
+                "capped_at_search_limit": capped_at_max,
+                "backup_creator_id": backup_id,
+                "audience_angle": angle,
+                "angle_source": "Independent 7,110-comment category benchmark (not creator-specific)" if cat_info else "Format default",
+            })
+
+        # 2) Seeded ±30% Monte Carlo Fee-Shock Stress Test
+        rng = np.random.default_rng(int(seed))
+        n_t = int(max(10, min(n_trials, 100)))
+        sp = float(max(0.05, min(shock_pct, 0.60)))
+        retentions: list[float] = []
+        cpms: list[float] = []
+        views_list: list[int] = []
+        appear_count: dict[str, int] = {cid: 0 for cid in base_ids}
+
+        for _ in range(n_t):
+            pert = {
+                r["creator_id"]: int(round(r["simulated_price_inr"] * float(rng.uniform(1.0 - sp, 1.0 + sp))))
+                for r in eligible
+            }
+            sim_sel = _alloc_with_prices(pert)
+            sim_ids = {x["creator_id"] for x in sim_sel}
+            for cid in base_ids:
+                if cid in sim_ids:
+                    appear_count[cid] += 1
+            retentions.append(len(base_id_set & sim_ids) / max(len(base_id_set), 1) * 100.0)
+            s_spent = sum(x["spend_inr"] for x in sim_sel)
+            s_views = sum(x["exp_views_mid"] for x in sim_sel)
+            views_list.append(int(s_views))
+            cpms.append(float(s_spent / max(s_views, 1.0) * 1000.0))
+
+        stability_by_creator = [
+            {
+                "creator_id": cid,
+                "retention_pct": round(appear_count[cid] / n_t * 100.0, 1),
+                "tier": "Core Anchor" if appear_count[cid] / n_t >= 0.75 else ("Stable" if appear_count[cid] / n_t >= 0.50 else "Price-Sensitive"),
+            }
+            for cid in base_ids
+        ]
+        stability_by_creator.sort(key=lambda x: x["retention_pct"], reverse=True)
+        core_anchors = [x["creator_id"] for x in stability_by_creator if x["retention_pct"] >= 75.0]
+        price_sensitive = [x["creator_id"] for x in stability_by_creator if x["retention_pct"] < 50.0]
+
+        return {
+            "budget_inr": budget_inr,
+            "risk_mode": risk_mode,
+            "n_trials": n_t,
+            "shock_pct": round(sp * 100.0, 0),
+            "seed": int(seed),
+            "baseline_creators_count": len(base_ids),
+            "stress_summary": {
+                "mean_retention_pct": round(float(np.mean(retentions)), 1),
+                "min_retention_pct": round(float(np.min(retentions)), 1),
+                "cpm_p10_inr": round(float(np.percentile(cpms, 10)), 1),
+                "cpm_p50_inr": round(float(np.percentile(cpms, 50)), 1),
+                "cpm_p90_inr": round(float(np.percentile(cpms, 90)), 1),
+                "views_p10": int(round(float(np.percentile(views_list, 10)))),
+                "views_p50": int(round(float(np.percentile(views_list, 50)))),
+                "views_p90": int(round(float(np.percentile(views_list, 90)))),
+                "core_anchors_count": len(core_anchors),
+                "price_sensitive_count": len(price_sensitive),
+            },
+            "core_anchors": core_anchors,
+            "price_sensitive": price_sensitive,
+            "stability_by_creator": stability_by_creator,
+            "walk_away_negotiation_sheet": walk_away_rows,
+            "disclaimer": (
+                "Walk-away fees are deterministic binary-search thresholds against SIMULATED baseline fees "
+                "holding other quotes fixed. ±30% Monte Carlo perturbs every candidate quote simultaneously "
+                "to stress-test portfolio stability — actual brand quotes must be confirmed directly."
+            ),
+        }
+
     @staticmethod
     def diff_plans(old_plan: dict[str, Any], new_plan: dict[str, Any]) -> dict[str, Any]:
         old_map = {c["creator_id"]: c for c in old_plan["selected"]}

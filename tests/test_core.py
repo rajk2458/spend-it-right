@@ -402,6 +402,53 @@ def test_new_api_endpoints_and_error_handling():
     assert client.post("/api/plan", json={"brief": "hi", "budget_inr": 100}).status_code == 422
 
 
+def test_walk_away_and_fee_shock_robustness():
+    from fastapi.testclient import TestClient
+    import api.main as api_main
+
+    client = TestClient(api_main.app)
+    plan = client.post(
+        "/api/plan",
+        json={"brief": "We are launching a sunscreen for college students and we have ₹10 lakh.", "budget_inr": 1_000_000},
+    ).json()
+
+    r1 = client.post("/api/robustness", json={"current_plan": plan, "n_trials": 30, "shock_pct": 0.30, "seed": 42})
+    r2 = client.post("/api/robustness", json={"current_plan": plan, "n_trials": 30, "shock_pct": 0.30, "seed": 42})
+    assert r1.status_code == 200 and r2.status_code == 200
+    d1, d2 = r1.json(), r2.json()
+    assert d1["stress_summary"] == d2["stress_summary"], "Stress test must be strictly deterministic with fixed seed!"
+
+    ss = d1["stress_summary"]
+    assert 0.0 <= ss["min_retention_pct"] <= ss["mean_retention_pct"] <= 100.0
+    assert ss["cpm_p10_inr"] <= ss["cpm_p50_inr"] <= ss["cpm_p90_inr"]
+    assert ss["views_p10"] <= ss["views_p50"] <= ss["views_p90"]
+
+    sheet = d1["walk_away_negotiation_sheet"]
+    assert len(sheet) >= 5
+    for row in sheet:
+        assert row["walk_away_max_fee_inr"] >= row["simulated_fee_inr"]
+        assert row["headroom_pct"] >= 0.0
+        assert len(row["audience_angle"]) > 10
+
+
+def test_multibrief_ablation_artifact():
+    from fastapi.testclient import TestClient
+    import api.main as api_main
+
+    mb_path = ROOT / "artifacts" / "multibrief_ablation_2026.json"
+    assert mb_path.exists(), "Missing multibrief_ablation_2026.json"
+    mb = json.loads(mb_path.read_text(encoding="utf-8"))
+    assert set(mb["briefs"].keys()) == {"sunscreen", "smartphone", "protein"}
+    for b in mb["briefs"].values():
+        assert b["variants"]["full"]["core_adj_fit_spend_pct"] >= 90.0
+        assert 0.0 <= b["agent_sensitivity"]["brand_fit_jaccard"] <= 1.0
+        assert 0.0 <= b["agent_sensitivity"]["trend_scout_jaccard"] <= 1.0
+
+    client = TestClient(api_main.app)
+    assert client.get("/api/research").json().get("multibrief_ablation") is not None
+    assert client.get("/api/plots/plot_multibrief_ablation_2026.png").status_code == 200
+
+
 if __name__ == "__main__":
     test_fns = [(n, fn) for n, fn in list(globals().items()) if n.startswith("test_") and callable(fn)]
     for name, fn in test_fns:

@@ -98,13 +98,26 @@ Evaluated across all **31,155 posts / 241 creators** (`0` creator overlap in eve
 
 - **Honest disclosures:** (1) On this single-post sunscreen window, removing **Trend Scout** did not change the top-15 picks (`Jaccard 1.00`); velocity matters most for seasonal/rapidly shifting briefs. (2) Removing **Brand-Fit** or **Auditor** lowers raw CPM slightly by picking off-topic (`68–80%` fit) or flagged accounts (`2.5–7.5%` review spend) — higher predicted/realized views do **not** guarantee higher real-world ROI. (3) **Jensen's inequality audit:** median log residual `+0.0935`, Duan smearing `2.307×`, `∑q50 / ∑actual = 0.984`.
 
-### 5. Phase 4 — Statistical Drift Monitor (`drift_report_2026.json`)
+### 5. Multi-Brief Controlled Ablation (3 Contrasting D2C Briefs, ₹10L, `≤15` Creators)
+| Brief | Full CPM | Core/Adj Fit | `J_Trend` (Δ picks) | `J_Audit` | `J_Fit` (Fit gain) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **Sunscreen (Skincare)** | **₹25.3** | **100.0%** | `1.00` (Δ0) | `0.88` | `0.43` (**`+20.3pp`**) |
+| **Budget 5G Phone (Tech)** | **₹76.6** | **99.0%** | `1.00` (Δ0) | `0.79` | `0.04` (**`+99.0pp`**) |
+| **Protein Snack (Fitness)** | **₹30.4** | **100.0%** | `1.00` (Δ0) | `0.88` | `0.58` (**`+20.3pp`**) |
+
+*Key insight:* Across all 3 briefs, **Brand-Fit (`+20.3pp` to `+99.0pp` on-topic precision!)** and **Campaign Auditor (`J=0.79–0.88`)** drive real selection shifts. Trend Scout's multiplier is intentionally bounded to `[0.82, 1.22]`, keeping `J_Trend = 1.00` as a conservative tie-breaker rather than overwriting cross-creator efficiency.
+
+### 6. Fee Robustness: Walk-Away Max Bids & ±30% Monte Carlo Stress Test (`POST /api/robustness`, `0.89s`)
+- **Sunscreen ₹10L (50 seeded trials, ±30% simultaneous quote shocks):** **`88.0%`** mean portfolio retention (`71.4%` worst case), **`16` Core Anchors** (`≥75%` retained), **`0` Price-Sensitive** picks, CPM `P10–P50–P90 = ₹119.1 – ₹125.8 – ₹135.3`, Views `P10–P50–P90 = 7.38M – 7.92M – 8.39M`.
+- **Walk-Away Negotiation Sheet:** Deterministic binary search finds the exact max fee per post before each creator is replaced (e.g., `C-0136`: sim `₹2,50,000` → max `₹2,61,500`, backup `C-0062`; `C-0173`: sim `₹45,000` → max `₹70,000`, backup `C-0188`), paired with category-benchmark audience angles.
+
+### 7. Phase 4 — Statistical Drift Monitor (`drift_report_2026.json`)
 - **Overall Model Error Drift:** `Cal MAE 0.8631 → Test MAE 0.8694` (`Δ +0.0063`, **`Stable`**).
 - **Creator Shifts (Non-Accusatory):** `28 / 234` creators flagged (`6` High, `22` Medium: `12` drop, `11` spike, `4` format shift, `4` stale stats, `1` insufficient history).
 - **Format Regime:** Shorts (`≤180s`) `PSI 0.072` (Low); Mar 31, 2025 replay counting shift observed (`19,114 → 62,196` median views).
 - **Category Error Drift:** `Music` shows highest volatility (MAE `1.33`). Flags highlight statistical shifts — **never** accusations of fraud.
 
-### 6. Independent Comment-Spam Entropy & Hinglish Benchmark (`n = 7,110`)
+### 8. Independent Comment-Spam Entropy & Hinglish Benchmark (`n = 7,110`)
 Collected across **259 videos / 220 channels** (`2,271` free API units; zero usernames, video IDs, or raw text). Mix: `71.1%` English · `26.0%` Hinglish · `2.9%` Hindi · mean Shannon entropy `0.863` · `1.9%` elevated spam videos. *Sci & Tech*: `3.7` spam / `30.2%` intent / `42.7%` Hinglish. *Howto & Style*: `5.3` spam / `22.9%` intent / `13.4%` safety scrutiny. *Comedy/Music*: `12.5 / 13.5` spam. Strictly an independent category benchmark (not linked to `C-XXXX` IDs).
 
 ---
@@ -113,16 +126,17 @@ Collected across **259 videos / 220 channels** (`2,271` free API units; zero use
 
 - **Decision Explainability (`explainability` object on every pick):** Separates `observed_facts`, `model_predictions` (including `prediction_basis`), `simulated_pricing` (marks custom fee overrides), `brand_fit_evidence`, `risk_indicators` (including drift severity), and `alternatives_rejected`.
 - **Campaign Decision Simulator & Strategy Strip:** Live sliders for min brand-fit & min distinct creators, inline custom creator fee overrides, 1-tap `Conservative / Balanced / Growth` switching, instant before/after diff (`ΔReach`, `Δq10`, `ΔCPM`, `ΔDrift`), and structured JSON report export.
+- **Walk-Away Max Bids & Negotiation Pack (`±30% Stress & Max Bids`):** Copy/export target fee, walk-away max fee, headroom %, backup swap, and benchmark audience angle.
 - **Guided 9-Step Judge Demo Mode:** Interactive stepper from `"Sunscreen for college students, ₹10 lakh"` → evidence → strategy comparison → cut to `₹6L` → diff → `"Why not C-0064?"` → Unseen Creator CV → Limitations & Reproducibility.
-- **Tabbed Technical Validation Dashboard (`Research Lab`):** 6 tabs (`Overview`, `Unseen Creators`, `Calibration & Errors` with interactive SVG residual histogram, `Ablation`, `Drift & Comments`, `Limits & Repro`).
+- **Tabbed Technical Validation Dashboard (`Research Lab`):** 6 tabs (`Overview`, `Unseen Creators`, `Calibration & Errors` with interactive SVG residual histogram, `Ablation` incl. 3-brief proof, `Drift & Comments`, `Limits & Repro`).
 - **Endpoints (all existing routes preserved):**
   - Existing: `GET /api/health`, `POST /api/plan`, `POST /api/chat`, `GET /api/trends`, `GET /api/validation`, `GET /api/plots/{filename}`
-  - New: `POST /api/compare-strategies`, `POST /api/simulate`, `GET /api/drift`, `GET /api/research`
+  - New: `POST /api/compare-strategies`, `POST /api/simulate`, `POST /api/robustness`, `GET /api/drift`, `GET /api/research`
 
 ---
 
 ## Honest Limitations & Roadmap
-- **Simulated Pricing:** Creator fees are modeled from pre-cutoff median views (real quotes require direct negotiation; custom fee override simulator included).
+- **Simulated Pricing:** Creator fees are modeled from pre-cutoff median views (real quotes require direct negotiation; walk-away thresholds & custom fee overrides included).
 - **Cold-Start Weakness:** Pure metadata-only prediction yields `R² 0.024`; reliable forecasting requires `≥10` prior posts.
 - **Single-Snapshot View Counts:** Daily fixed-horizon `24h / 7d / 28d` snapshots and Instagram Reels expansion are planned next.
 - **Partial 2026 Check 2B:** Zero-shot LLM baseline ran `n=95` on the 2018 slice and paused at `n=20` on 2026 due to Groq free daily quota limits.
@@ -130,17 +144,18 @@ Collected across **259 videos / 220 channels** (`2,271` free API units; zero use
 
 ---
 
-## Reproducing & Testing (**17 / 17 Automated Test Suites Passing**)
+## Reproducing & Testing (**19 / 19 Automated Test Suites Passing**)
 
 ```bash
 pip install -r requirements.txt
-python src/features_2026.py              # causal shift(1) + Shorts features
-python src/train_2026.py                 # LightGBM + HistGBM + Mondrian CQR
-python src/eval_creator_grouped_2026.py  # Phase 1: 5-fold zero-overlap creator CV
-python src/agents/drift_monitor.py       # Phase 4: statistical drift + residual bins
-python src/run_ablation_2026.py          # Phase 3: 6-way ablation + Jaccard stability
-python src/build_report_2026.py          # exact 5-page PDF -> report/spend_it_right_report.pdf
-python tests/test_core.py                # 17/17 passing
+python src/features_2026.py               # causal shift(1) + Shorts features
+python src/train_2026.py                  # LightGBM + HistGBM + Mondrian CQR
+python src/eval_creator_grouped_2026.py   # Phase 1: 5-fold zero-overlap creator CV
+python src/agents/drift_monitor.py        # Phase 4: statistical drift + residual bins
+python src/run_ablation_2026.py           # Phase 3: 6-way ablation + Jaccard stability
+python src/run_multibrief_ablation_2026.py # 3-brief controlled ablation
+python src/build_report_2026.py           # exact 5-page PDF -> report/spend_it_right_report.pdf
+python tests/test_core.py                 # 19/19 passing
 uvicorn api.main:app --host 0.0.0.0 --port 8000
 ```
 

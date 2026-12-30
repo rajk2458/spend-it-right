@@ -93,6 +93,13 @@ class SimulateRequest(PlanRequest):
     previous_plan: dict[str, Any] | None = None
 
 
+class RobustnessRequest(BaseModel):
+    current_plan: dict[str, Any]
+    n_trials: int = Field(50, ge=10, le=100)
+    shock_pct: float = Field(0.30, ge=0.05, le=0.60)
+    seed: int = 42
+
+
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=500)
     current_plan: dict[str, Any] | None = None
@@ -164,6 +171,19 @@ def simulate_plan(req: SimulateRequest) -> dict[str, Any]:
         "plan": new_plan,
         "diff": diff,
     }
+
+
+@app.post("/api/robustness")
+def robustness(req: RobustnessRequest) -> dict[str, Any]:
+    ca = _load_json_opt("comment_audit_2026.json") if USE_2026 else None
+    by_cat = ca.get("by_category") if isinstance(ca, dict) else None
+    return PLANNER.analyze_robustness(
+        current_plan=req.current_plan,
+        n_trials=req.n_trials,
+        shock_pct=req.shock_pct,
+        seed=req.seed,
+        comment_audit_by_cat=by_cat,
+    )
 
 
 @app.post("/api/chat")
@@ -263,6 +283,7 @@ def research() -> dict[str, Any]:
         "validation": _load_json_opt(v_file),
         "creator_grouped": _load_json_opt("creator_grouped_validation_2026.json") if USE_2026 else None,
         "ablation": _load_json_opt(ab_file),
+        "multibrief_ablation": _load_json_opt("multibrief_ablation_2026.json") if USE_2026 else None,
         "drift": _load_json_opt("drift_report_2026.json") if USE_2026 else None,
         "comment_audit": _load_json_opt("comment_audit_2026.json") if USE_2026 else None,
         "limitations": limitations,
@@ -278,6 +299,7 @@ def get_plot(filename: str) -> FileResponse:
         "plot_baselines_2026.png", "plot_calibration_2026.png", "plot_backtest_2026.png",
         "plot_ablation_2026.png", "plot_comments_2026.png",
         "plot_creator_grouped_2026.png", "plot_drift_2026.png",
+        "plot_multibrief_ablation_2026.png",
     }
     if filename not in allowed:
         raise HTTPException(status_code=404, detail="Plot not found")

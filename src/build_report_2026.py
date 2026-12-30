@@ -293,7 +293,7 @@ def main() -> None:
   <div class="g3">
     <div class="nb-sm bg-cream"><h3>40% · AI-Native UX</h3><p>Single prompt box, Neumorphic Soft UI, live Groq LLM, inline clarify banner, <code>PREFER: TUTORIALS</code> tag, counterfactual modal.</p></div>
     <div class="nb-sm bg-cream"><h3>40% · Prediction &amp; Proof</h3><p>Format-aware LightGBM, Mondrian 80.0% CQR, cross-era proof, ablation, <b>7,110-comment Hinglish audit</b>.</p></div>
-    <div class="nb-sm bg-cream"><h3>20% · Tech Execution</h3><p>FastAPI + Parquet + Docker/Render (24/7 ping), <code>number_guard.py</code>, <b>17/17 automated test suites</b>, zero PII.</p></div>
+    <div class="nb-sm bg-cream"><h3>20% · Tech Execution</h3><p>FastAPI + Parquet + Docker/Render (24/7 ping), <code>number_guard.py</code>, <b>19/19 automated test suites</b>, zero PII.</p></div>
   </div>
     </div>
   <div class="footbar"><span>SPEND IT RIGHT · ANONYMIZED 2024–2026 PUBLIC DATA</span><span>PAGE 01 / 05</span></div>
@@ -375,7 +375,7 @@ def main() -> None:
   </div>
     <div class="nb bg-sky" style="margin-top:2px">
     <h3>Data Hygiene &amp; Reproducibility Verification</h3>
-    <p>All <b>31,155</b> video rows and <b>7,110</b> comment records come exclusively from official <b>YouTube Data API v3</b> endpoints using free daily quota (<b>4,144</b> + <b>2,271</b> units = <b>6,415 / 10,000</b> units total). Every processed Parquet/CSV/JSON artifact is checked automatically by <code>tests/test_core.py</code> (<b>17/17 passing</b>) to guarantee zero forbidden PII columns, zero future-leakage features, and strict anonymization.</p>
+    <p>All <b>31,155</b> video rows and <b>7,110</b> comment records come exclusively from official <b>YouTube Data API v3</b> endpoints using free daily quota (<b>4,144</b> + <b>2,271</b> units = <b>6,415 / 10,000</b> units total). Every processed Parquet/CSV/JSON artifact is checked automatically by <code>tests/test_core.py</code> (<b>19/19 passing</b>) to guarantee zero forbidden PII columns, zero future-leakage features, and strict anonymization.</p>
   </div>
   </div>
   <div class="footbar"><span>SPEND IT RIGHT · 2024–2026 DATA &amp; LEAKAGE AUDIT</span><span>PAGE 02 / 05</span></div>
@@ -530,15 +530,15 @@ def main() -> None:
     </svg>
   </div>
 
-  <div class="sec-title" style="margin-top:3px"><span class="sec-num">15</span> Reproducibility &amp; Status (17 / 17 Automated Test Suites Passing)</div>
+  <div class="sec-title" style="margin-top:3px"><span class="sec-num">15</span> Reproducibility &amp; Status (19 / 19 Automated Test Suites Passing)</div>
   <div class="nb bg-ink" style="padding:6px 10px;margin-bottom:2px">
-    <p style="margin:0 0 3px"><b style="color:#0F766E">PIPELINE:</b> <code>features_2026.py &amp;&amp; train_2026.py &amp;&amp; eval_creator_grouped_2026.py &amp;&amp; drift_monitor.py &amp;&amp; run_ablation_2026.py</code></p>
-    <p style="margin:0 0 3px"><b style="color:#0F766E">TEST &amp; RUN:</b> <code>python tests/test_core.py</code> (<b>17/17 passing</b>: leakage, cold-start, drift, determinism, guard, APIs) &nbsp;|&nbsp; <code>uvicorn api.main:app</code></p>
-    <p style="margin:0;color:#334155"><b style="color:#B45309">NEW UX:</b> Strategy Strip · Decision Simulator · Explainability Accordions · 6-Tab Research Lab · 9-Step Judge Demo.</p>
+    <p style="margin:0 0 3px"><b style="color:#0F766E">3-BRIEF PROOF &amp; ±30% STRESS:</b> Brand-Fit adds <b>+20.3pp</b> (Skincare/Protein) to <b>+99.0pp</b> (5G Phone); Trend Scout stays bounded tie-breaker (<code>J=1.00</code>). ±30% Monte Carlo (50 trials): <b>88.0%</b> retention, <b>16</b> Core Anchors, CPM <code>₹119–₹135</code>, exact walk-away max bids in <code>POST /api/robustness</code>.</p>
+    <p style="margin:0 0 3px"><b style="color:#0F766E">TEST &amp; RUN:</b> <code>python tests/test_core.py</code> (<b>19/19 passing</b>: leakage, cold-start, drift, stress test, 3-brief, guard, APIs) &nbsp;|&nbsp; <code>uvicorn api.main:app</code></p>
+    <p style="margin:0;color:#334155"><b style="color:#B45309">NEW UX:</b> Strategy Strip · Decision Simulator · Walk-Away Negotiation Pack · 6-Tab Research Lab · 9-Step Judge Demo.</p>
   </div>
 
   <div class="g4" style="margin-top:3px">
-    <div class="nb-sm bg-mint" style="padding:6px 8px"><div class="kpi-lbl">Deliverable 1</div><div style="font-weight:900">✓ 17/17 Tests</div><div class="kpi-sub">Zero PII &amp; leak-checked</div></div>
+    <div class="nb-sm bg-mint" style="padding:6px 8px"><div class="kpi-lbl">Deliverable 1</div><div style="font-weight:900">✓ 19/19 Tests</div><div class="kpi-sub">Zero PII &amp; leak-checked</div></div>
     <div class="nb-sm bg-mint" style="padding:6px 8px"><div class="kpi-lbl">Deliverable 2</div><div style="font-weight:900">✓ Simulator + Lab</div><div class="kpi-sub">6 tabs + Judge Demo</div></div>
     <div class="nb-sm bg-lime" style="padding:6px 8px"><div class="kpi-lbl">Deliverable 3</div><div style="font-weight:900">✓ 5-Page PDF</div><div class="kpi-sub">CV + Drift + 6-Way Abl</div></div>
     <div class="nb-sm bg-yellow" style="padding:6px 8px"><div class="kpi-lbl">Deliverable 4</div><div style="font-weight:900">✓ 1:55 Script</div><div class="kpi-sub">Ready to record</div></div>
