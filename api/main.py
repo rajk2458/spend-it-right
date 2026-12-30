@@ -109,14 +109,24 @@ def validation() -> dict[str, Any]:
     audit = json.loads((ROOT / "artifacts" / a_file).read_text(encoding="utf-8"))
     abl_path = ROOT / "artifacts" / ab_file
     ablation = json.loads(abl_path.read_text(encoding="utf-8")) if abl_path.exists() else None
-    return {"dataset": "2026" if USE_2026 else "2018", "validation": val, "data_audit": audit, "split_info": SPLIT_INFO, "ablation": ablation}
+    ca_path = ROOT / "artifacts" / "comment_audit_2026.json"
+    comment_audit = json.loads(ca_path.read_text(encoding="utf-8")) if (USE_2026 and ca_path.exists()) else None
+    return {
+        "dataset": "2026" if USE_2026 else "2018",
+        "validation": val,
+        "data_audit": audit,
+        "split_info": SPLIT_INFO,
+        "ablation": ablation,
+        "comment_audit": comment_audit,
+    }
 
 
 @app.get("/api/plots/{filename}")
 def get_plot(filename: str) -> FileResponse:
     allowed = {
         "plot_baselines.png", "plot_calibration.png", "plot_backtest.png", "plot_ablation.png",
-        "plot_baselines_2026.png", "plot_calibration_2026.png", "plot_backtest_2026.png", "plot_ablation_2026.png",
+        "plot_baselines_2026.png", "plot_calibration_2026.png", "plot_backtest_2026.png",
+        "plot_ablation_2026.png", "plot_comments_2026.png",
     }
     if filename not in allowed:
         raise HTTPException(status_code=404, detail="Plot not found")

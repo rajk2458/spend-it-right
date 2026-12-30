@@ -11,7 +11,9 @@ Follows PDF guidance: "Suspicious numbers are something to check, not an accusat
 
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -19,6 +21,8 @@ import pandas as pd
 from sklearn.ensemble import IsolationForest
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+
+COMMENT_AUDIT_PATH = Path(__file__).resolve().parents[2] / "artifacts" / "comment_audit_2026.json"
 
 # Simple synonym expansion (incl. Hinglish) so plain-English briefs match real Indian YouTube titles/tags
 BRIEF_EXPANSIONS: dict[str, list[str]] = {
@@ -75,8 +79,21 @@ class CampaignAuditor:
         self.pre_df = pre_df.copy()
         self.has_format = "is_short" in pre_df.columns
         self.creator_stats: dict[str, dict[str, Any]] = {}
+        self.comment_benchmarks: dict[str, dict[str, Any]] = {}
+        if COMMENT_AUDIT_PATH.exists():
+            try:
+                raw_ca = json.loads(COMMENT_AUDIT_PATH.read_text(encoding="utf-8"))
+                self.comment_benchmarks = {
+                    k: v for k, v in raw_ca.get("by_category", {}).items() if v.get("videos_sampled", 0) >= 10
+                }
+            except Exception:
+                self.comment_benchmarks = {}
         self._build_creator_trust_profiles()
         self._build_tfidf_index()
+
+    def category_comment_context(self, category_name: str) -> dict[str, Any] | None:
+        """Independent category-level comment benchmark (never attributed to a specific C-XXXX creator)."""
+        return self.comment_benchmarks.get(category_name)
 
     def _build_creator_trust_profiles(self) -> None:
         df = self.pre_df
@@ -329,6 +346,7 @@ class CampaignAuditor:
                 "iso_unusual": base["iso_unusual"],
                 "max_view_spike_x": base["max_view_spike_x"],
                 "med_eng_rate": base["med_eng_rate"],
+                "comment_benchmark": self.category_comment_context(cat),
                 "checks": checks,
             }
         return results

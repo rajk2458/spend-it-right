@@ -8,7 +8,6 @@
     validationLoaded: false,
   };
 
-  
   const $ = (id) => document.getElementById(id);
 
   const fmtINR = (n) => {
@@ -430,7 +429,7 @@
 
     try {
       const resp = await fetch("/api/validation");
-      const { dataset: ds, validation: v, data_audit: audit, split_info: sp, ablation: abl } = await resp.json();
+      const { dataset: ds, validation: v, data_audit: audit, split_info: sp, ablation: abl, comment_audit: commentAudit } = await resp.json();
       const is26 = ds === "2026";
       const suf = is26 ? "_2026" : "";
       const b = v.check_2_baselines;
@@ -548,6 +547,36 @@
 
         ${ablationHtml}
         ${crossEraHtml}
+        ${(() => {
+          if (!commentAudit || !commentAudit.overall || !commentAudit.by_category) return "";
+          const ov = commentAudit.overall;
+          const catRows = Object.values(commentAudit.by_category)
+            .filter((c) => c.videos_sampled >= 10)
+            .sort((a, b) => b.purchase_intent_pct - a.purchase_intent_pct)
+            .map((c) => `<tr>
+              <td>${esc(c.category_name.replace("Science & Technology", "Sci & Tech"))}</td>
+              <td class="num">${c.comments_analyzed.toLocaleString()}</td>
+              <td class="num">${Number(c.spam_risk_score).toFixed(1)}</td>
+              <td class="num"><strong>${Number(c.purchase_intent_pct).toFixed(1)}%</strong></td>
+              <td class="num">${Number(c.skeptic_flag_pct).toFixed(1)}%</td>
+              <td class="num">${Number(c.lang_hinglish_pct).toFixed(1)}%</td>
+            </tr>`)
+            .join("");
+          return `
+            <div class="proof-section">
+              <h3>Comment-Spam Entropy &amp; Hinglish Sentiment (n=${ov.total_comments_analyzed.toLocaleString()})</h3>
+              <p>Real anonymized 2025–2026 Indian public YouTube comments across <strong>${ov.total_videos_sampled}</strong> videos (<strong>${ov.unique_channels_sampled}</strong> channels). Overall mix: <strong>${ov.lang_mix_pct.English}%</strong> English · <strong>${ov.lang_mix_pct.Hinglish}%</strong> Hinglish · <strong>${ov.lang_mix_pct.Hindi}%</strong> Hindi. Mean Shannon entropy <strong>${ov.mean_shannon_entropy_norm}</strong> · elevated spam videos <strong>${ov.elevated_spam_video_pct}%</strong>.</p>
+              <table class="proof-table">
+                <thead>
+                  <tr><th>Category</th><th class="num">n</th><th class="num">Spam ↓</th><th class="num">Intent ↑</th><th class="num">Skeptic</th><th class="num">Hinglish</th></tr>
+                </thead>
+                <tbody>${catRows}</tbody>
+              </table>
+              <img class="proof-img" src="/api/plots/plot_comments_2026.png" alt="Purchase intent vs spam-risk and Hindi/Hinglish language mix" style="margin-top:8px" />
+              <p style="margin-top:6px;font-size:11.5px;color:var(--ink-muted)"><strong>Privacy &amp; linking note:</strong> ${esc(commentAudit.linking_disclosure)} Zero usernames, channel IDs, video IDs, or raw comment text are stored.</p>
+            </div>
+          `;
+        })()}
 
         <div class="proof-section">
           <h3>Honest Failures, Bias &amp; Leakage Audit</h3>

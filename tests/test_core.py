@@ -190,6 +190,23 @@ def test_2026_portfolio_guardrails_and_format_audit():
     assert cf["status"] == "counterfactual" and "Shorts" in cf["message"]
 
 
+def test_comment_audit_zero_pii_and_schema():
+    ca_path = ROOT / "artifacts" / "comment_audit_2026.json"
+    pq_path = ROOT / "data" / "processed" / "comments_summary_2026.parquet"
+    if not ca_path.exists() or not pq_path.exists():
+        return
+    ca = json.loads(ca_path.read_text(encoding="utf-8"))
+    assert ca["privacy_guarantees"]["raw_author_names_dropped"] is True
+    assert ca["privacy_guarantees"]["raw_comment_text_saved"] is False
+    assert ca["overall"]["total_comments_analyzed"] >= 5000
+    assert ca["overall"]["lang_mix_pct"]["Hinglish"] > 0
+
+    df = pd.read_parquet(pq_path)
+    banned_cols = {"authorDisplayName", "authorChannelId", "authorChannelUrl", "videoId", "channelId", "commentId", "text", "textDisplay", "raw_text"}
+    assert not (banned_cols & set(df.columns)), f"PII/raw col leaked: {banned_cols & set(df.columns)}"
+    assert df["anon_video_id"].str.match(r"^CV-\d{4}$").all()
+
+
 def test_fastapi_routes():
     from fastapi.testclient import TestClient
     import api.main as api_main
@@ -212,6 +229,9 @@ def test_fastapi_routes():
     v_data = r_v.json()
     assert "check_3_calibration" in v_data["validation"]
     assert v_data["ablation"] is not None
+    if v_data.get("dataset") == "2026":
+        assert v_data.get("comment_audit") is not None
+        assert client.get("/api/plots/plot_comments_2026.png").status_code == 200
 
     plot_name = "plot_ablation_2026.png" if v_data.get("dataset") == "2026" else "plot_ablation.png"
     r_plot = client.get(f"/api/plots/{plot_name}")
@@ -219,8 +239,8 @@ def test_fastapi_routes():
 
 
 if __name__ == "__main__":
-    for name, fn in list(globals().items()):
-        if name.startswith("test_") and callable(fn):
-            fn()
-            print(f"PASS: {name}")
-    print("\nALL 8 TEST SUITES PASSED!")
+    test_fns = [(n, fn) for n, fn in list(globals().items()) if n.startswith("test_") and callable(fn)]
+    for name, fn in test_fns:
+        fn()
+        print(f"PASS: {name}")
+    print(f"\nALL {len(test_fns)} TEST SUITES PASSED!")
