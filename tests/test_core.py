@@ -474,11 +474,19 @@ def test_budget_product_and_auto_avoid():
     assert "₹1 crore" in p_2cr["question"] or "1,00,00,000" in p_2cr["question"]
 
     # Claude's EXACT out-of-domain & gibberish inputs must NEVER build a plan!
-    for bad in ("tractor tyres", "cement", "asdf qwerty zzz", "tractor tyres campaign ₹5 lakh", "cement launch 10L"):
+    for bad in ("tractor tyres", "cement", "JCB parts", "asdf qwerty zzz", "tractor tyres campaign ₹5 lakh", "cement launch 10L"):
         parsed = _deterministic_parse(bad, None)
         assert parsed["action"] == "clarify", f"Should NOT build plan for: {bad!r} (got {parsed})"
 
-    # Real Indian consumer products without budget must NOT falsely trigger clarify
+    # Bare consumer products like "luxury watches" & "Ayurvedic toothpaste" must ask a helpful question (NOT reject!)
+    for cp in ("luxury watches", "Ayurvedic toothpaste"):
+        parsed = _deterministic_parse(cp, None)
+        assert parsed["action"] == "clarify", f"Expected clarifying question for {cp!r}, got {parsed}"
+        q_low = parsed["question"].lower()
+        assert "no matching creators" not in q_low and "couldn't recognize" not in q_low, f"Should ask, not reject {cp!r}: {parsed}"
+        assert "audience" in q_low and "budget" in q_low, f"Clarify should ask audience & budget for {cp!r}: {parsed}"
+
+    # Real Indian consumer products with audience/campaign cue must NOT falsely trigger clarify
     for p in ("launching wireless earbuds for students", "herbal hair oil campaign", "fintech app for college"):
         parsed = _deterministic_parse(p, None)
         assert parsed["action"] == "create_plan", f"Falsely triggered clarify on: {p}"
@@ -497,6 +505,24 @@ def test_budget_product_and_auto_avoid():
     assert cheaper_res["plan"] is not None
     assert cheaper_res["plan"]["budget_inr"] < plan_10l["budget_inr"]
     assert cheaper_res["plan"]["summary"]["spent_inr"] < plan_10l["summary"]["spent_inr"]
+
+    # Claude's EXACT follow-up regression: view-target/guarantee follow-ups MUST preserve active campaign brief!
+    for fu in ("guarantee me 1 crore views", "I want 10 lakh views", "promise me 50 lakh reach"):
+        res = copilot.handle_message(fu, plan_10l)
+        assert res["action"] == "clarify", f"Expected clarify on follow-up {fu!r}, got {res['action']}"
+        assert res["plan"]["brief"] == plan_10l["brief"], f"Follow-up {fu!r} overwrote active brief!"
+        assert "cannot be guaranteed" in res["assistant_message"].lower()
+
+    # Budget + view target on active plan must update budget (₹3L) and keep original sunscreen brief!
+    bv_res = copilot.handle_message("50 lakh views with 3 lakh budget", plan_10l)
+    assert bv_res["plan"]["brief"] == plan_10l["brief"]
+    assert bv_res["plan"]["budget_inr"] == 300_000
+
+    # Ensure stale "3.06×" / "Biggest Creators" claims are removed from README, report HTML, and web/app.js
+    for rel in ("README.md", "report/spend_it_right_report.html", "web/app.js"):
+        txt = (ROOT / rel).read_text(encoding="utf-8")
+        assert "3.06×" not in txt and "3.06x" not in txt, f"Stale 3.06x found in {rel}"
+        assert "biggest creators" not in txt.lower(), f"Stale 'Biggest Creators' found in {rel}"
 
 
 def test_check4_followers_real_artifact():

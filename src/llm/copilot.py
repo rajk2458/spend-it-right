@@ -38,32 +38,56 @@ BARE_BIG_NUM_RE = re.compile(r"(?<!\w)(\d{1,2}(?:,\d{2}){1,3},\d{3}|\d{5,8})(?!\
 CREATOR_RE = re.compile(r"\bC[-\s]?0*(\d{1,4})\b", re.IGNORECASE)
 AVOID_RE = re.compile(r"\b(?:avoid|no|skip|exclude|without)\s+([a-zA-Z0-9\s-]{3,25}?)(?:[.,;]|and\b|$)", re.IGNORECASE)
 
+# Guarantee / outcome-target demands that must NEVER overwrite an active campaign brief
+VIEW_GUARANTEE_RE = re.compile(
+    r"\b(?:guarantee[sd]?|promise[sd]?|sure[\s-]?shot|100%\s*(?:certain|views?|reach)|"
+    r"assure[sd]?|definitely\s+get|must\s+(?:hit|get|deliver|reach))\b|"
+    r"\b(?:i\s+want|want|need|get\s+me|give\s+me|deliver|hit|achieve|target|expect)\b[^.?!]{0,30}"
+    r"\d+(?:\.\d+)?\s*(?:lakhs?|lacs?|lk|l|crores?|cr|million|mn|m|thousand|k)?\s*"
+    r"(?:views?|impressions?|reach|followers?|subs?|subscribers?|likes?|clicks?|sales?|downloads?)\b",
+    re.IGNORECASE,
+)
+
+# Explicit cues required before replacing an already-active campaign with a brand-new brief
+EXPLICIT_NEW_BRIEF_RE = re.compile(
+    r"\b(?:new\s+campaign|new\s+brief|start\s+over|fresh\s+plan|reset\s+plan|different\s+product|"
+    r"instead\s+launch|launch\s+a\s+new|plan\s+a\s+new|forget\s+(?:that|this|the\s+old))\b",
+    re.IGNORECASE,
+)
+
 # Explicitly unsupported industrial/B2B categories with zero creators in our consumer YouTube archive
 UNSUPPORTED_DOMAINS_RE = re.compile(
     r"\b(?:tractor|tyres?|tires?|cement|concrete|rebar|bitumen|industrial\s+boiler|coal|iron\s+ore|"
-    r"fertilizers?|pesticides?|excavator|bulldozer|crane|turbine|hydraulic|asphalt|bulk\s+chemical|"
+    r"fertilizers?|pesticides?|excavator|bulldozer|jcb|crane|turbine|hydraulic|asphalt|bulk\s+chemical|"
     r"steel\s+rod|pipe\s+fitting|transformer|switchgear|heavy\s+machinery|cargo\s+ship|locomotive)\b",
     re.IGNORECASE,
 )
 
 SUPPORTED_PRODUCT_HINTS = [
-    "sunscreen", "skin", "skincare", "serum", "cream", "moisturizer", "beauty", "makeup", "hair", "shampoo", "perfume", "deo", "deodorant",
-    "phone", "smartphone", "earbud", "headphone", "tech", "laptop", "tablet", "camera", "gadget", "app", "fintech", "saas", "software",
-    "fitness", "gym", "protein", "whey", "snack", "food", "drink", "coffee", "tea", "energy drink", "diet", "yoga", "cricket", "sport",
-    "fashion", "shoe", "sneaker", "kurti", "saree", "watch", "bag", "luggage", "sunglass", "mattress", "pet", "dog", "cat", "baby",
-    "college", "student", "gaming", "game", "music", "festival", "concert", "book", "course", "coding", "exam", "upsc", "jee", "neet", "travel",
-    "vlog", "lifestyle", "entertainment", "comedy", "education", "study", "recipe", "cooking", "health", "wellness", "grooming",
+    "sunscreen", "skin", "skincare", "serum", "cream", "moisturizer", "beauty", "makeup", "cosmetic", "hair", "shampoo",
+    "soap", "facewash", "bodywash", "lotion", "lip", "balm", "perfume", "deo", "deodorant", "toothpaste", "toothbrush", "oral",
+    "ayurved", "herbal", "oil", "grooming",
+    "phone", "smartphone", "earbud", "headphone", "headset", "speaker", "tech", "laptop", "tablet", "camera", "gadget",
+    "app", "fintech", "saas", "software", "finance", "insurance",
+    "fitness", "gym", "protein", "whey", "supplement", "vitamin", "snack", "food", "drink", "coffee", "tea", "juice",
+    "milk", "chocolate", "biscuit", "spice", "honey", "ghee", "energy drink", "diet", "yoga", "cricket", "sport",
+    "fashion", "shoe", "sneaker", "kurti", "saree", "watch", "watches", "luxury", "jewel", "bag", "luggage", "sunglass",
+    "mattress", "furniture", "decor", "kitchen", "bottle", "detergent", "pet", "dog", "cat", "baby", "toy",
+    "college", "student", "gaming", "game", "music", "festival", "concert", "book", "course", "coding", "exam",
+    "upsc", "jee", "neet", "travel", "vlog", "lifestyle", "entertainment", "comedy", "education", "study",
+    "recipe", "cooking", "health", "wellness",
 ]
 
-# Known English/command tokens so random keyboard mashes like "asdf qwerty zzz" are caught cleanly
+# Known English/command tokens (plural-tolerant)
 KNOWN_WORDS_RE = re.compile(
-    r"\b(?:campaign|launch|brand|product|audience|budget|spend|creator|influencer|channel|promote|marketing|"
-    r"india|indian|youth|student|college|women|men|kids|family|plan|build|make|create|want|need|help|"
+    r"\b(?:campaigns?|launch(?:ing)?|brands?|products?|audiences?|budgets?|spend|creators?|influencers?|channels?|"
+    r"promote|marketing|india|indian|youth|students?|college|women|men|kids?|family|plan|build|make|create|want|need|help|"
     r"views?|reach|engagement|safe|conservative|balanced|growth|cheaper|cut|drop|pin|why|skip|avoid|"
-    r"tutorial|review|sunscreen|skincare|skin|beauty|makeup|hair|perfume|phone|laptop|earbud|tech|app|"
-    r"fitness|gym|protein|snack|food|coffee|tea|fashion|shoe|sneaker|kurti|saree|watch|bag|course|exam|"
-    r"coding|music|gaming|travel|cricket|pet|baby|mattress|fintech|book|comedy|healthy|organic|natural|"
-    r"lakh|lakhs|lac|crore|crores|thousand|million|inr|rs|rupee|rupees|guarantee|cheap|affordable)\b",
+    r"tutorials?|reviews?|sunscreen|skincare|skin|beauty|makeup|cosmetics?|hair|perfumes?|phones?|laptops?|earbuds?|tech|apps?|"
+    r"fitness|gym|protein|snacks?|food|coffee|tea|fashion|shoes?|sneakers?|kurtis?|sarees?|watch(?:es)?|luxury|bags?|"
+    r"toothpaste|toothbrush|oral|ayurvedic|ayurveda|herbal|soap|shampoo|lotion|jewellery|jewelry|headphones?|speakers?|"
+    r"courses?|exams?|coding|music|gaming|travel|cricket|pets?|baby|mattress|fintech|books?|comedy|healthy|organic|natural|"
+    r"lakhs?|lacs?|crores?|thousand|million|inr|rs|rupees?|guarantee[sd]?|cheap|affordable)\b",
     re.IGNORECASE,
 )
 
@@ -75,13 +99,13 @@ def _is_gibberish_or_empty(text: str) -> bool:
         return True
     if KNOWN_WORDS_RE.search(text):
         return False
-    # Check keyboard-mash or no-vowel junk tokens
+    mash_tokens = {"asdf", "asdfg", "qwer", "qwerty", "zxcv", "zxcvb", "hjkl", "poiuy", "foo", "bar", "baz", "zzz", "xxx", "blah"}
     bad = 0
     for t in tokens:
-        has_vowel = bool(re.search(r"[aeiou]", t))
-        if not has_vowel or re.search(r"(.)\1{2,}", t) or t in {"asdf", "qwer", "qwerty", "zxcv", "hjkl", "poiuy", "foo", "bar", "baz", "zzz", "xxx", "test", "blah"}:
+        vowels = len(re.findall(r"[aeiouy]", t))
+        if vowels == 0 or re.search(r"(.)\1{2,}", t) or t in mash_tokens or re.search(r"[bcdfghjklmnpqrstvwxz]{5,}", t):
             bad += 1
-    return bad >= max(1, len(tokens) // 2) or (len(tokens) <= 4 and not KNOWN_WORDS_RE.search(text))
+    return bad >= max(1, (len(tokens) + 1) // 2)
 
 
 def _extract_budget_inr(text: str) -> int | None:
@@ -130,6 +154,30 @@ def _budget_limit_message(requested: int) -> str:
     )
 
 
+def _looks_like_view_guarantee(message: str) -> bool:
+    return bool(VIEW_GUARANTEE_RE.search(message or ""))
+
+
+def _non_guarantee_reply(current_plan: dict[str, Any] | None) -> str:
+    if current_plan and isinstance(current_plan.get("summary"), dict):
+        s = current_plan["summary"]
+        mid = _short_num(float(s.get("expected_views_mid", 0)))
+        lo = _short_num(float(s.get("expected_views_lo", 0)))
+        hi = _short_num(float(s.get("expected_views_hi", 0)))
+        brief = str(current_plan.get("brief", "your current campaign")).strip()
+        if len(brief) > 60:
+            brief = brief[:57] + "..."
+        return (
+            f"Views cannot be guaranteed — creator performance is uncertain and depends on platform distribution. "
+            f"I've kept your active plan (“{brief}”): the model forecasts {mid} expected views "
+            f"(calibrated 80% range {lo}–{hi}). Want to switch to Conservative/Growth mode or adjust the budget instead?"
+        )
+    return (
+        "Views cannot be guaranteed — creator performance is uncertain and depends on platform distribution. "
+        "Tell me your product, target audience, and budget (₹50,000–₹1 crore) and I'll build a plan with calibrated 80% view ranges."
+    )
+
+
 def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> dict[str, Any]:
     low = (message or "").lower().strip()
     budget = _extract_budget_inr(message)
@@ -143,11 +191,11 @@ def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> d
     if budget is not None and (budget < MIN_BUDGET_INR or budget > MAX_BUDGET_INR):
         return {"action": "clarify", "question": _budget_limit_message(budget)}
 
-    # 3) Follow-up updates on an existing plan — collect ALL constraints in one pass
+    # 3) Follow-up updates on an existing plan — NEVER silently replace current_plan["brief"]!
     if current_plan:
         updates: dict[str, Any] = {}
         is_budget_mod = budget is not None and (
-            any(k in low for k in ["cut", "reduce", "lower", "increase", "raise", "set budget", "change budget", "budget to", "make it", "shrink", "expand", "under", "only have", "drop budget", "bump"])
+            any(k in low for k in ["cut", "reduce", "lower", "increase", "raise", "set budget", "change budget", "budget to", "make it", "shrink", "expand", "under", "only have", "drop budget", "bump", "budget"])
             or len(low.split()) <= 10
         )
         if is_budget_mod:
@@ -175,7 +223,7 @@ def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> d
 
         if any(k in low for k in ["engagement", "comments", "likes", "interactive"]):
             updates["objective"] = "engagement"
-        elif any(k in low for k in ["max reach", "maximum views", "more views", "pure reach", "reach"]):
+        elif not _looks_like_view_guarantee(message) and any(k in low for k in ["max reach", "maximum views", "more views", "pure reach", "reach"]):
             updates["objective"] = "reach"
 
         if any(k in low for k in ["tutorial", "review", "how to", "how-to", "evergreen"]):
@@ -191,6 +239,22 @@ def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> d
             if set(updates.keys()) == {"budget_inr"}:
                 return {"action": "modify_budget", "budget_inr": updates["budget_inr"]}
             return {"action": "override_constraint", **updates}
+
+        # View target or guarantee follow-up (e.g., "guarantee me 1 crore views", "I want 10 lakh views")
+        if _looks_like_view_guarantee(message):
+            return {"action": "clarify", "question": _non_guarantee_reply(current_plan)}
+
+        # Only allow replacing the active campaign when the user EXPLICITLY starts a new brief
+        has_supported_domain = any(k in low for k in SUPPORTED_PRODUCT_HINTS)
+        if not (EXPLICIT_NEW_BRIEF_RE.search(message) and has_supported_domain and not UNSUPPORTED_DOMAINS_RE.search(message)):
+            return {
+                "action": "clarify",
+                "question": (
+                    "I kept your current campaign unchanged. You can adjust budget (e.g., “cut to ₹6 lakh” or “make it cheaper”), "
+                    "switch risk mode (Conservative/Balanced/Growth), pin/drop a creator (e.g., “drop C-0123”), "
+                    "ask “why not C-0123?”, or say “new campaign for …” to start over."
+                ),
+            }
 
     # 4) Reject meaningless / gibberish inputs cleanly (NO fabricated plan!)
     if _is_gibberish_or_empty(message):
@@ -212,8 +276,30 @@ def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> d
             ),
         }
 
-    # 6) Check if initial brief has no supported product/audience hint
+    # 6) Check if initial brief is a bare view-guarantee demand with no product or budget
     has_supported_domain = any(k in low for k in SUPPORTED_PRODUCT_HINTS)
+    if not current_plan and _looks_like_view_guarantee(message) and not has_supported_domain:
+        return {"action": "clarify", "question": _non_guarantee_reply(None)}
+
+    # 7) For consumer products missing BOTH budget and audience/campaign cue (e.g., "luxury watches", "Ayurvedic toothpaste"),
+    #    ask a helpful clarifying question instead of rejecting or guessing.
+    has_campaign_or_audience_cue = bool(
+        re.search(
+            r"\b(?:campaign|launch(?:ing)?|for|students?|college|women|men|youth|kids?|family|india|indian|runners?|gamers?|founders?|mothers?|parents?)\b",
+            low,
+        )
+    )
+    if not current_plan and budget is None and not has_campaign_or_audience_cue:
+        topic = message.strip().rstrip(".?!")
+        return {
+            "action": "clarify",
+            "question": (
+                f"Got it — a campaign for “{topic}”. Who is your target audience and what's your budget (₹50,000–₹1 crore)? "
+                f"I'll match the closest consumer creators in our 241-creator archive and show calibrated 80% view ranges."
+            ),
+        }
+
+    # 8) If initial brief has no supported product/audience hint, ask a friendly clarifying question
     if not current_plan and not has_supported_domain:
         return {
             "action": "clarify",
@@ -380,16 +466,33 @@ class SpendItRightCopilot:
         self.planner = planner
 
     def handle_message(self, message: str, current_plan: dict[str, Any] | None = None) -> dict[str, Any]:
-        # Try LLM intent parser first if configured, else deterministic parser
+        # Pre-LLM deterministic safety guards (budget bounds, gibberish, unsupported B2B, view guarantees, cheaper follow-up)
+        det_intent = _deterministic_parse(message, current_plan)
+        low_msg = (message or "").lower()
+        pre_budget = _extract_budget_inr(message)
+        has_out_of_range_budget = pre_budget is not None and (pre_budget < MIN_BUDGET_INR or pre_budget > MAX_BUDGET_INR)
+        is_cheaper_followup = bool(current_plan) and pre_budget is None and any(
+            k in low_msg for k in ["make it cheaper", "cheaper", "lower cost", "lower budget", "tighter budget", "less budget", "cut cost", "reduce spend", "spend less"]
+        )
+        must_use_deterministic = (
+            has_out_of_range_budget
+            or is_cheaper_followup
+            or (det_intent["action"] == "clarify")
+            or bool(UNSUPPORTED_DOMAINS_RE.search(message or ""))
+            or (not current_plan and _is_gibberish_or_empty(message))
+        )
+
+        # Try LLM intent parser only when message passes deterministic safety checks
         intent: dict[str, Any] | None = None
-        if os.getenv("GEMINI_API_KEY") or os.getenv("GROQ_API_KEY"):
+        if not must_use_deterministic and (os.getenv("GEMINI_API_KEY") or os.getenv("GROQ_API_KEY")):
             sys_prompt = (
                 "Parse the brand manager's message into ONE JSON action. Allowed actions: "
                 "create_plan (brief, budget_inr int, objective reach|engagement|balanced, risk_mode conservative|balanced|experimental, avoid_terms list, prefer_tutorial bool), "
                 "modify_budget (budget_inr int), "
                 "ask_why_not (target_creator_id like C-0123), "
                 "override_constraint (optional: risk_mode, objective, prefer_tutorial, pin_creator, exclude_creator, avoid_term, budget_inr), "
-                "clarify (question str — use ONLY if initial request has no product AND no audience)."
+                "clarify (question str — use if request asks for guaranteed views, is off-domain, or lacks product/audience/budget). "
+                "CRITICAL: If Has active plan is True, NEVER return create_plan unless the user explicitly asks to start a new campaign."
             )
             ctx = f"Has active plan: {bool(current_plan)}. Message: {message}"
             parsed = _call_llm_json(sys_prompt, ctx)
@@ -397,7 +500,17 @@ class SpendItRightCopilot:
                 intent = parsed
 
         if intent is None:
-            intent = _deterministic_parse(message, current_plan)
+            intent = det_intent
+        # Post-LLM guard: NEVER let LLM overwrite an active campaign brief on a follow-up!
+        elif current_plan and intent["action"] == "create_plan" and not EXPLICIT_NEW_BRIEF_RE.search(message or ""):
+            intent = det_intent
+        # Post-LLM guard: strip view-target budgets hallucinated by LLM
+        elif intent.get("budget_inr") is not None and pre_budget is None and _looks_like_view_guarantee(message):
+            intent = det_intent
+        elif intent["action"] in {"create_plan", "modify_budget"} and intent.get("budget_inr") is not None:
+            b_val = int(intent["budget_inr"])
+            if b_val < MIN_BUDGET_INR or b_val > MAX_BUDGET_INR:
+                intent = {"action": "clarify", "question": _budget_limit_message(b_val)}
 
         action = intent["action"]
 

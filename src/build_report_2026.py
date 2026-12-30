@@ -92,6 +92,7 @@ def main() -> None:
         f'<td class="num">{r["needs_review_budget_pct"]:.1f}%</td>'
         f'<td class="num">{r.get("jaccard_vs_full", 1.0):.2f}</td></tr>'
         for r in abl26["portfolio_capped_ablation"]
+        if r.get("variant_key") != "biggest"
     )
 
     html = f"""<!DOCTYPE html>
@@ -475,7 +476,7 @@ def main() -> None:
     <thead><tr><th>Strategy (Same Unseen 2026 Window)</th><th class="num">n</th><th class="num">Util</th><th class="num">Real Views</th><th class="num">CPM ↓</th><th class="num">Fit %</th><th class="num">Rev %</th><th class="num">Jaccard</th></tr></thead>
     <tbody>{abl_rows_html}</tbody>
   </table>
-  <p><b>Uncapped Check 4:</b> Ensemble <b>22.4M views (₹44)</b> vs. Med-5/Price <b>18.9M (₹53, +18.5%)</b> vs. Biggest <b>2.1M (₹484)</b>. <b>Flat ₹220:</b> <b>18.4M (₹54)</b> vs. <b>6.0M (₹166, 3.06×)</b>. <b>Phase 1 Unseen-Creator 5-Fold CV (0 overlap):</b> Cold-start LGBM MAE <b>{cg_cs['cold_start_lgbm_q50']['mae_log']:.3f}</b> (R² {cg_cs['cold_start_lgbm_q50']['r2_log']:.3f}) → Warm ≥10 posts MAE <b>{cg_warm['warm_history_ge_10_posts']['mae_log']:.3f}</b> (R² <b>{cg_warm['warm_history_ge_10_posts']['r2_log']:.3f}</b>).</p>
+  <p><b>Check 4 (n=94, ≥14d, <code>lgb_q50.pkl</code>):</b> Flat ₹220 — Most-Followed <b>10.60M (₹94)</b> vs. <b>LGBM q50 9.55M (₹104)</b> vs. Med-5 <b>7.39M (₹135)</b>; ρ <b>0.728 vs. 0.604</b> (Sim CPM: <b>11.18M vs. 6.29M</b>). <b>Phase 1 Unseen-Creator 5-Fold CV (0 overlap):</b> Cold-start LGBM MAE <b>{cg_cs['cold_start_lgbm_q50']['mae_log']:.3f}</b> (R² {cg_cs['cold_start_lgbm_q50']['r2_log']:.3f}) → Warm ≥10 posts MAE <b>{cg_warm['warm_history_ge_10_posts']['mae_log']:.3f}</b> (R² <b>{cg_warm['warm_history_ge_10_posts']['r2_log']:.3f}</b>).</p>
   <div class="chart-frame"><img src="{img_abl}" alt="2026 controlled 6-way ablation" /></div>
     </div>
   <div class="footbar"><span>SPEND IT RIGHT · 2026 EMPIRICAL PROOF &amp; ABLATION</span><span>PAGE 04 / 05</span></div>

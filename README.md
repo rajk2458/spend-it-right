@@ -56,7 +56,7 @@ Intent Parser (Groq openai/gpt-oss-120b + Compound Deterministic Fallback)
 | **LightGBM `q50` (Cal `w=1.0`)** | **0.8694** | **1.1924** | **0.8507** | **0.7526** |
 
 - **Mondrian 80% CQR Calibration:** Raw `76.99%` → Global CQR `80.65%` → **Mondrian CQR: `80.0%` EXACT** (Shorts `80.2%`, Long-form `79.4%`).
-- **₹10L Uncapped Real-Outcome Backtest:** Ensemble **`22.4M` views (`CPM ₹44`)** vs. Med-5/Price `18.9M` (`₹53`, `+18.5%`) vs. Biggest Creators `2.1M` (`₹484`). Flat `₹220` CPM check: **`18.4M` (`₹54`)** vs. Biggest `6.0M` (`₹166`, `3.06×`).
+- **Real-Outcome Check 4 (Trained LightGBM `q50` vs. Most-Followed `subscriberCount`, `n=94`, `≥14d`):** At **Flat `₹220` CPM** (apples-to-apples), Most-Followed reaches `10.60M` (`₹94.4`) vs. **Trained LightGBM `q50` `9.55M` (`₹104.2`, `+29.1%` vs. Med-5 `7.39M`)** while LightGBM wins ranking correlation (`ρ 0.728` vs. `0.604`). See **Section 4B** below.
 - **Cross-Era Generalization:** 2017–18 Trending Archive (`14,858` posts, `690` creators): `ρ 0.7701`, `R² 0.6136`, `79.4%` CQR → 2024–26 All Uploads + Shorts (`31,155` posts, `241` creators): **`ρ 0.8507`**, **`R² 0.7526`**, **`80.0%` Mondrian CQR**.
 
 ### 2. Phase 1 — Unseen Creator Generalization (5-Fold `GroupKFold`, ZERO Creator Overlap)
@@ -94,7 +94,6 @@ Evaluated across all **31,155 posts / 241 creators** (`0` creator overlap in eve
 | Without Brand-Fit | 15 | 37.0% | 5.25M | 15.34M | ₹24.1 | 79.7% | 2.5% | 0.43 |
 | ML Prediction Only | 15 | 28.5% | 4.60M | 15.03M | ₹19.0 | 68.4% | 7.5% | 0.36 |
 | Recent Med-5 Baseline | 15 | 32.0% | 4.61M | 10.74M | ₹29.8 | 95.3% | 6.5% | 0.30 |
-| Biggest Creators (Ref) | 4 | 99.5% | 3.38M | 2.06M | ₹483.6 | 13.6% | 1.0% | 0.00 |
 
 - **Honest disclosures:** (1) On this single-post sunscreen window, removing **Trend Scout** did not change the top-15 picks (`Jaccard 1.00`); velocity matters most for seasonal/rapidly shifting briefs. (2) Removing **Brand-Fit** or **Auditor** lowers raw CPM slightly by picking off-topic (`68–80%` fit) or flagged accounts (`2.5–7.5%` review spend) — higher predicted/realized views do **not** guarantee higher real-world ROI. (3) **Jensen's inequality audit:** median log residual `+0.0935`, Duan smearing `2.307×`, `∑q50 / ∑actual = 0.984`.
 

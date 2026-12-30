@@ -740,9 +740,9 @@
           <img class="proof-img" src="/api/plots/plot_baselines_2026.png" alt="Baselines comparison" style="margin-top:8px" />
         </div>
         <div class="proof-section">
-          <h3>₹10L Unseen Backtest (Uncapped Simulated Fees)</h3>
-          <p>Spend It Right picked <strong>${btOur.creators_picked ?? "—"}</strong> creators for <strong>${fmtShort(btOur.realized_views)}</strong> realized views at <strong>₹${Math.round(btOur.realized_cpm_inr || 0)}</strong> CPM vs. Biggest Creators (total views) at <strong>₹${Math.round(bt.naive_biggest?.realized_cpm_inr || 0)}</strong> CPM.</p>
-          <img class="proof-img" src="/api/plots/plot_backtest_2026.png" alt="Backtest comparison" style="margin-top:8px" />
+          <h3>₹10L Unseen Backtest (vs. Recent Med-5 Baseline)</h3>
+          <p>Spend It Right picked <strong>${btOur.creators_picked ?? "—"}</strong> creators for <strong>${fmtShort(btOur.realized_views)}</strong> realized views at <strong>₹${Math.round(btOur.realized_cpm_inr || 0)}</strong> CPM vs. Recent Med-5 / Price at <strong>${fmtShort(bt.recent_med5_per_inr?.realized_views)}</strong> views (<strong>₹${Math.round(bt.recent_med5_per_inr?.realized_cpm_inr || 0)}</strong> CPM).</p>
+          <img class="proof-img" src="/api/plots/plot_backtest_2026.png" alt="Backtest comparison vs Recent Med-5" style="margin-top:8px" />
         </div>
         ${r.check4_followers ? (() => {
           const cf = r.check4_followers;
@@ -835,6 +835,7 @@
         return;
       }
       const rows = abl.portfolio_capped_ablation
+        .filter((row) => row.variant_key !== "biggest")
         .map(
           (row) => `<tr>
             <td>${row.variant_key === "full" ? `<strong>${esc(row.strategy)}</strong>` : esc(row.strategy)}</td>
