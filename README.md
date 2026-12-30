@@ -98,17 +98,21 @@ Evaluated across all **31,155 posts / 241 creators** (`0` creator overlap in eve
 
 - **Honest disclosures:** (1) On this single-post sunscreen window, removing **Trend Scout** did not change the top-15 picks (`Jaccard 1.00`); velocity matters most for seasonal/rapidly shifting briefs. (2) Removing **Brand-Fit** or **Auditor** lowers raw CPM slightly by picking off-topic (`68–80%` fit) or flagged accounts (`2.5–7.5%` review spend) — higher predicted/realized views do **not** guarantee higher real-world ROI. (3) **Jensen's inequality audit:** median log residual `+0.0935`, Duan smearing `2.307×`, `∑q50 / ∑actual = 0.984`.
 
-### 4B. Check 4 — Real *Most-Followed* (`subscriberCount`) Benchmark (`n = 50`, Zero PII)
-Fetched independently via official YouTube Data API v3 (`src/run_check4_followers_2026.py`, `742u`; raw IDs immediately discarded → `F-0001…F-0050`). **`subscriberCount` recorded `2026-12-30` (post-publish, NOT historical) — NEVER used as a model feature:**
+### 4B. Check 4 — *Trained LightGBM `q50`* vs. *Most-Followed* (`subscriberCount`, `n = 94`, Posts `≥14d` Old)
+Uses the **actual saved `models_2026/lgb_q50.pkl`** on 39 causal `shift(1)` features across an independent anonymized panel (`src/run_check4_followers_2026.py`, `762u`, zero PII `F-0001…F-0094`, all test posts **`≥ 14.0` days old**). **`subscriberCount` recorded `2026-12-30` (post-publish, NOT historical) — NEVER a model feature:**
 
-| Strategy (`₹10L` Budget, Identical Pricing) | Picks | Real Next Views ↑ | Actual CPM ↓ |
-| :--- | ---: | ---: | ---: |
-| Most-Followed (`subscriberCount`) | 5 | `321,255` (`0.32M`) | `₹3,112.8` |
-| Recent Med-5 / Price | 6 | `2,100,342` (`2.10M`) | `₹476.1` |
-| **Format-Aware History / Price** | **18** | **`4,462,149` (`4.46M`, `13.9×`)** | **`₹223.0`** |
-| *Flat `₹220` CPM:* Most-Followed vs. Ours | 6 vs **20** | `3.29M` vs **`3.94M` (`+19.7%`)** | `₹304` vs **`₹254`** |
+- **Forecast Accuracy:** **`LightGBM q50 MAE = 1.0083 / ρ = 0.7278`** vs. `Recent Med-5 MAE = 1.1787 / ρ = 0.7034` vs. `subscriberCount ρ = 0.6039`.
 
-*Spearman ρ vs. actual next-post views:* **`subscriberCount = 0.5678`** vs. **`Format-Aware History = 0.7447`**.
+| Pricing Regime (`₹10L` Budget) | Strategy | Picks | Real Next Views ↑ | Actual CPM ↓ |
+| :--- | :--- | ---: | ---: | ---: |
+| **Flat `₹220` CPM** *(apples-to-apples)* | Most-Followed (`subscriberCount`) | 11 | **`10.60M`** | **`₹94.4`** |
+| **Flat `₹220` CPM** | Recent Med-5 / Price | 18 | `7.39M` | `₹134.6` |
+| **Flat `₹220` CPM** | **Trained LightGBM `q50` / Price** | 24 | **`9.55M`** *(+29.1% vs Med-5)* | `₹104.2` |
+| Simulated CPM *(sensitivity)* | Most-Followed (`subscriberCount`) | 7 | `6.29M` | `₹159.1` |
+| Simulated CPM | Recent Med-5 / Price | 20 | `7.84M` | `₹127.6` |
+| Simulated CPM | **Trained LightGBM `q50` / Price** | **28** | **`11.18M`** *(+77.9% vs subs)* | **`₹89.4`** |
+
+*Honest takeaway:* Lead with **Flat `₹220` CPM** — LightGBM beats `Recent Med-5` (`+29.1%`) and wins ranking correlation (`ρ 0.728` vs `0.604`), while `Most-Followed` slightly edges it out on this single-post flat-CPM panel (`10.60M` vs `9.55M`) due to heavy-tailed viral hits. Simulated CPM widens the gap (`11.18M` vs `6.29M`) because small Short-heavy channels are priced lower.
 
 ### 5. Multi-Brief Controlled Ablation (3 Contrasting D2C Briefs, ₹10L, `≤15` Creators)
 | Brief | Full CPM | Core/Adj Fit | `J_Trend` (Δ picks) | `J_Audit` | `J_Fit` (Fit gain) |

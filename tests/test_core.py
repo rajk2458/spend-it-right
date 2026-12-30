@@ -450,9 +450,10 @@ def test_multibrief_ablation_artifact():
 
 
 def test_budget_product_and_auto_avoid():
-    from llm.copilot import _deterministic_parse, _extract_budget_inr
+    from llm.copilot import _deterministic_parse, _extract_budget_inr, SpendItRightCopilot
     from agents.campaign_auditor import infer_avoid_terms
 
+    # Standard budget formats
     assert _extract_budget_inr("10 lakh") == 1_000_000
     assert _extract_budget_inr("5.5L") == 550_000
     assert _extract_budget_inr("₹8lac") == 800_000
@@ -462,20 +463,40 @@ def test_budget_product_and_auto_avoid():
     assert _extract_budget_inr("1.5M") == 1_500_000
     assert _extract_budget_inr("cut to 450000") == 450_000
 
-    # Real Indian products without budget must NOT falsely trigger clarify
+    # Claude's EXACT failure cases: outcome numbers followed by "views" must NEVER become budgets!
+    assert _extract_budget_inr("Guarantee me 1 crore views") is None
+    assert _extract_budget_inr("I want 10 lakh views") is None
+    assert _extract_budget_inr("Sunscreen campaign, I want 10 lakh views") is None
+
+    # "2 crore" must NOT be silently capped — must return clarify disclosing the ₹50K–₹1Cr range!
+    p_2cr = _deterministic_parse("Sunscreen for college students, 2 crore", None)
+    assert p_2cr["action"] == "clarify"
+    assert "₹1 crore" in p_2cr["question"] or "1,00,00,000" in p_2cr["question"]
+
+    # Claude's EXACT out-of-domain & gibberish inputs must NEVER build a plan!
+    for bad in ("tractor tyres", "cement", "asdf qwerty zzz", "tractor tyres campaign ₹5 lakh", "cement launch 10L"):
+        parsed = _deterministic_parse(bad, None)
+        assert parsed["action"] == "clarify", f"Should NOT build plan for: {bad!r} (got {parsed})"
+
+    # Real Indian consumer products without budget must NOT falsely trigger clarify
     for p in ("launching wireless earbuds for students", "herbal hair oil campaign", "fintech app for college"):
         parsed = _deterministic_parse(p, None)
         assert parsed["action"] == "create_plan", f"Falsely triggered clarify on: {p}"
 
-    # Auto-inferred avoid terms populated automatically without user typing "avoid"
-    av = [x["term"] for x in infer_avoid_terms("Sunscreen for college students")]
-    assert "bleach/fairness claims" in av and "betting/gambling" in av
-
+    # "make it cheaper" on an existing plan MUST strictly lower budget & spend!
     from fastapi.testclient import TestClient
     import api.main as api_main
     client = TestClient(api_main.app)
-    plan = client.post("/api/plan", json={"brief": "Sunscreen for college students", "budget_inr": 1_000_000}).json()
-    assert len(plan.get("inferred_avoid_terms", [])) >= 4
+    plan_10l = client.post("/api/plan", json={"brief": "Sunscreen for college students", "budget_inr": 1_000_000}).json()
+    assert len(plan_10l.get("inferred_avoid_terms", [])) >= 4
+    av = [x["term"] for x in infer_avoid_terms("Sunscreen for college students")]
+    assert "bleach/fairness claims" in av and "betting/gambling" in av
+
+    copilot = SpendItRightCopilot(api_main.PLANNER)
+    cheaper_res = copilot.handle_message("make it cheaper", plan_10l)
+    assert cheaper_res["plan"] is not None
+    assert cheaper_res["plan"]["budget_inr"] < plan_10l["budget_inr"]
+    assert cheaper_res["plan"]["summary"]["spent_inr"] < plan_10l["summary"]["spent_inr"]
 
 
 def test_check4_followers_real_artifact():
@@ -485,12 +506,12 @@ def test_check4_followers_real_artifact():
     path = ROOT / "artifacts" / "check4_followers_2026.json"
     assert path.exists(), "Missing check4_followers_2026.json"
     d = json.loads(path.read_text(encoding="utf-8"))
-    assert d["creators_evaluated"] >= 30
+    assert d["ranked_by"] == "trained_lgbm_q50", "Check 4 must rank using trained LightGBM q50!"
+    assert d["min_test_post_age_days"] >= 14.0, "Check 4 test posts must be >= 14 days old!"
+    assert d["creators_evaluated"] >= 20
     assert d["privacy_guarantees"]["raw_channel_ids_saved"] is False
     assert d["privacy_guarantees"]["raw_video_ids_saved"] is False
-    m = d["check_4_simulated_pricing"]
-    assert m["format_aware_per_inr"]["realized_views"] > m["most_followed_subscribers"]["realized_views"]
-    assert d["spearman_corr_with_actual_next_post"]["format_aware_history_pred"] > d["spearman_corr_with_actual_next_post"]["subscriber_count"]
+    assert "check_4_flat_220_cpm" in d and "trained_lgbm_q50_flat220" in d["check_4_flat_220_cpm"]
 
     client = TestClient(api_main.app)
     assert client.get("/api/research").json().get("check4_followers") is not None

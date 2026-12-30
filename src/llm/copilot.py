@@ -19,6 +19,16 @@ import httpx
 from engine.optimizer import CampaignPlanner, _format_inr, _short_num
 from llm.number_guard import VERIFICATION_SCOPE, verify_numbers, verify_reply_safety
 
+MIN_BUDGET_INR = 50_000
+MAX_BUDGET_INR = 10_000_000
+
+# Outcome phrases that must NEVER be mistaken for a rupee budget (e.g., "1 crore views", "10 lakh impressions")
+OUTCOME_METRIC_RE = re.compile(
+    r"(?:₹|rs\.?|inr)?\s*\d+(?:\.\d+)?\s*(?:lakhs?|lacs?|lk|l|crores?|cr|million|mn|m|thousand|k)?\s*"
+    r"(?:views?|impressions?|reach|followers?|subs?|subscribers?|likes?|comments?|engagements?|clicks?|sales?|users?|downloads?)\b",
+    re.IGNORECASE,
+)
+
 LAKH_RE = re.compile(r"(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:lakhs?|lacs?|lk|l)\b", re.IGNORECASE)
 CRORE_RE = re.compile(r"(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:crores?|cr)\b", re.IGNORECASE)
 MILLION_RE = re.compile(r"(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:million|mn|m)\b", re.IGNORECASE)
@@ -28,32 +38,79 @@ BARE_BIG_NUM_RE = re.compile(r"(?<!\w)(\d{1,2}(?:,\d{2}){1,3},\d{3}|\d{5,8})(?!\
 CREATOR_RE = re.compile(r"\bC[-\s]?0*(\d{1,4})\b", re.IGNORECASE)
 AVOID_RE = re.compile(r"\b(?:avoid|no|skip|exclude|without)\s+([a-zA-Z0-9\s-]{3,25}?)(?:[.,;]|and\b|$)", re.IGNORECASE)
 
+# Explicitly unsupported industrial/B2B categories with zero creators in our consumer YouTube archive
+UNSUPPORTED_DOMAINS_RE = re.compile(
+    r"\b(?:tractor|tyres?|tires?|cement|concrete|rebar|bitumen|industrial\s+boiler|coal|iron\s+ore|"
+    r"fertilizers?|pesticides?|excavator|bulldozer|crane|turbine|hydraulic|asphalt|bulk\s+chemical|"
+    r"steel\s+rod|pipe\s+fitting|transformer|switchgear|heavy\s+machinery|cargo\s+ship|locomotive)\b",
+    re.IGNORECASE,
+)
+
+SUPPORTED_PRODUCT_HINTS = [
+    "sunscreen", "skin", "skincare", "serum", "cream", "moisturizer", "beauty", "makeup", "hair", "shampoo", "perfume", "deo", "deodorant",
+    "phone", "smartphone", "earbud", "headphone", "tech", "laptop", "tablet", "camera", "gadget", "app", "fintech", "saas", "software",
+    "fitness", "gym", "protein", "whey", "snack", "food", "drink", "coffee", "tea", "energy drink", "diet", "yoga", "cricket", "sport",
+    "fashion", "shoe", "sneaker", "kurti", "saree", "watch", "bag", "luggage", "sunglass", "mattress", "pet", "dog", "cat", "baby",
+    "college", "student", "gaming", "game", "music", "festival", "concert", "book", "course", "coding", "exam", "upsc", "jee", "neet", "travel",
+    "vlog", "lifestyle", "entertainment", "comedy", "education", "study", "recipe", "cooking", "health", "wellness", "grooming",
+]
+
+# Known English/command tokens so random keyboard mashes like "asdf qwerty zzz" are caught cleanly
+KNOWN_WORDS_RE = re.compile(
+    r"\b(?:campaign|launch|brand|product|audience|budget|spend|creator|influencer|channel|promote|marketing|"
+    r"india|indian|youth|student|college|women|men|kids|family|plan|build|make|create|want|need|help|"
+    r"views?|reach|engagement|safe|conservative|balanced|growth|cheaper|cut|drop|pin|why|skip|avoid|"
+    r"tutorial|review|sunscreen|skincare|skin|beauty|makeup|hair|perfume|phone|laptop|earbud|tech|app|"
+    r"fitness|gym|protein|snack|food|coffee|tea|fashion|shoe|sneaker|kurti|saree|watch|bag|course|exam|"
+    r"coding|music|gaming|travel|cricket|pet|baby|mattress|fintech|book|comedy|healthy|organic|natural|"
+    r"lakh|lakhs|lac|crore|crores|thousand|million|inr|rs|rupee|rupees|guarantee|cheap|affordable)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_gibberish_or_empty(text: str) -> bool:
+    clean = re.sub(r"[^a-zA-Z\s]", " ", text or "").strip()
+    tokens = [t.lower() for t in clean.split() if len(t) >= 2]
+    if not tokens:
+        return True
+    if KNOWN_WORDS_RE.search(text):
+        return False
+    # Check keyboard-mash or no-vowel junk tokens
+    bad = 0
+    for t in tokens:
+        has_vowel = bool(re.search(r"[aeiou]", t))
+        if not has_vowel or re.search(r"(.)\1{2,}", t) or t in {"asdf", "qwer", "qwerty", "zxcv", "hjkl", "poiuy", "foo", "bar", "baz", "zzz", "xxx", "test", "blah"}:
+            bad += 1
+    return bad >= max(1, len(tokens) // 2) or (len(tokens) <= 4 and not KNOWN_WORDS_RE.search(text))
+
 
 def _extract_budget_inr(text: str) -> int | None:
-    low = text.lower()
+    # FIRST strip outcome-target phrases ("1 crore views", "10 lakh impressions") so they are NEVER parsed as budgets!
+    sanitized = OUTCOME_METRIC_RE.sub(" ", text or "")
+    low = sanitized.lower()
     if "half a crore" in low or "half crore" in low:
         return 5_000_000
     if "half a lakh" in low or "half lakh" in low:
         return 50_000
-    m = CRORE_RE.search(text)
+    m = CRORE_RE.search(sanitized)
     if m:
         return int(round(float(m.group(1)) * 10_000_000))
-    m = MILLION_RE.search(text)
+    m = MILLION_RE.search(sanitized)
     if m:
         return int(round(float(m.group(1)) * 1_000_000))
-    m = LAKH_RE.search(text)
+    m = LAKH_RE.search(sanitized)
     if m:
         return int(round(float(m.group(1)) * 100_000))
-    m = THOUSAND_RE.search(text)
+    m = THOUSAND_RE.search(sanitized)
     if m:
         return int(round(float(m.group(1)) * 1_000))
-    m = RUPEE_RE.search(text)
+    m = RUPEE_RE.search(sanitized)
     if m:
         return int(m.group(1).replace(",", ""))
     # Fallback: bare Indian-formatted or 5–8 digit budget number (e.g., "cut to 600000" or "budget 4,50,000")
-    for bm in BARE_BIG_NUM_RE.findall(text):
+    for bm in BARE_BIG_NUM_RE.findall(sanitized):
         val = int(bm.replace(",", ""))
-        if 25_000 <= val <= 50_000_000:
+        if 10_000 <= val <= 100_000_000:
             return val
     return None
 
@@ -65,8 +122,16 @@ def _extract_creator_id(text: str) -> str | None:
     return None
 
 
+def _budget_limit_message(requested: int) -> str:
+    return (
+        f"Requested budget {_format_inr(requested)} is outside the supported range "
+        f"({_format_inr(MIN_BUDGET_INR)} to {_format_inr(MAX_BUDGET_INR)} / ₹1 crore). "
+        f"I won't silently cap your budget — please confirm an amount within ₹50K–₹1 crore (e.g., “₹1 crore” or “₹50 lakh”)."
+    )
+
+
 def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> dict[str, Any]:
-    low = message.lower().strip()
+    low = (message or "").lower().strip()
     budget = _extract_budget_inr(message)
     cid = _extract_creator_id(message)
 
@@ -74,9 +139,11 @@ def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> d
     if current_plan and cid and any(k in low for k in ["why not", "what about", "instead of", "swap", "consider", "why skip", "why wasn't", "why did you skip"]):
         return {"action": "ask_why_not", "target_creator_id": cid}
 
-    # 2) Follow-up updates on an existing plan — collect ALL constraints in one pass
-    #    so compound requests like "Exclude C-0173 and focus on engagement" or
-    #    "Cut budget to 3.5 lakh and prefer tutorials" apply every clause.
+    # 2) Explicit budget out-of-range check — NEVER silently clamp!
+    if budget is not None and (budget < MIN_BUDGET_INR or budget > MAX_BUDGET_INR):
+        return {"action": "clarify", "question": _budget_limit_message(budget)}
+
+    # 3) Follow-up updates on an existing plan — collect ALL constraints in one pass
     if current_plan:
         updates: dict[str, Any] = {}
         is_budget_mod = budget is not None and (
@@ -84,7 +151,13 @@ def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> d
             or len(low.split()) <= 10
         )
         if is_budget_mod:
-            updates["budget_inr"] = max(50_000, min(budget, 10_000_000))
+            updates["budget_inr"] = budget
+        elif any(k in low for k in ["make it cheaper", "cheaper", "lower cost", "lower budget", "tighter budget", "less budget", "cut cost", "reduce spend", "spend less"]):
+            cur_b = int(current_plan.get("budget_inr", 1_000_000))
+            lowered = int(round(cur_b * 0.70 / 25_000.0) * 25_000)
+            if lowered >= cur_b:
+                lowered = max(MIN_BUDGET_INR, cur_b - 50_000)
+            updates["budget_inr"] = max(MIN_BUDGET_INR, lowered)
 
         if cid and any(k in low for k in ["drop", "remove", "exclude", "ban", "skip", "kick"]):
             updates["exclude_creator"] = cid
@@ -119,30 +192,38 @@ def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> d
                 return {"action": "modify_budget", "budget_inr": updates["budget_inr"]}
             return {"action": "override_constraint", **updates}
 
-    # 3) Check if initial brief is too vague (ask 1 concise clarifying question ONLY if helpful)
-    domain_hints = [
-        "sunscreen", "skin", "serum", "cream", "moisturizer", "beauty", "makeup", "hair", "shampoo", "perfume", "deo", "deodorant",
-        "phone", "smartphone", "earbud", "headphone", "tech", "laptop", "tablet", "camera", "gadget", "app", "fintech", "saas", "software",
-        "fitness", "gym", "protein", "whey", "snack", "food", "drink", "coffee", "tea", "energy drink", "diet", "yoga", "cricket",
-        "fashion", "shoe", "sneaker", "kurti", "saree", "watch", "bag", "luggage", "sunglass", "mattress", "pet", "dog", "cat", "baby",
-        "college", "student", "gaming", "game", "music", "festival", "concert", "book", "course", "coding", "exam", "upsc", "jee", "neet", "travel",
-    ]
-    is_generic_vague = (
-        not current_plan
-        and budget is None
-        and not any(k in low for k in domain_hints)
-        and (
-            len(low.split()) <= 6
-            or any(p in low for p in ["help me plan", "plan a campaign", "need influencers", "build a plan", "what should i do"])
-        )
-    )
-    if is_generic_vague:
+    # 4) Reject meaningless / gibberish inputs cleanly (NO fabricated plan!)
+    if _is_gibberish_or_empty(message):
         return {
             "action": "clarify",
-            "question": "Tell me two quick things so I can build the plan: what product/audience are you targeting, and what's your approximate budget (e.g., ₹10 lakh)?",
+            "question": "I couldn't recognize a valid campaign brief there. Tell me your product/audience (e.g., sunscreen for college students) and budget (₹50,000–₹1 crore).",
         }
 
-    # 4) Create new plan
+    # 5) Reject explicitly unsupported industrial/B2B products (no matching creators in archive!)
+    unsup_m = UNSUPPORTED_DOMAINS_RE.search(message)
+    if unsup_m:
+        topic = unsup_m.group(0).strip()
+        return {
+            "action": "clarify",
+            "question": (
+                f"Our current 241-creator Indian YouTube archive covers consumer categories "
+                f"(Skincare, Tech, Fitness, Food, Fashion, Education, Gaming, Music, Entertainment, Sports) "
+                f"and has no matching creators for “{topic}”. Try a consumer product brief instead."
+            ),
+        }
+
+    # 6) Check if initial brief has no supported product/audience hint
+    has_supported_domain = any(k in low for k in SUPPORTED_PRODUCT_HINTS)
+    if not current_plan and not has_supported_domain:
+        return {
+            "action": "clarify",
+            "question": (
+                "Which consumer product or audience are you targeting, and what's your budget (₹50,000–₹1 crore)? "
+                "Our archive best matches Skincare, Tech, Fitness, Food, Fashion, Education, Gaming, Music, Entertainment, and Sports."
+            ),
+        }
+
+    # 7) Create new plan
     avoid_terms = []
     avoid_m = AVOID_RE.search(message)
     if avoid_m:
@@ -151,7 +232,7 @@ def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> d
             avoid_terms.append(t)
 
     objective = "engagement" if any(k in low for k in ["engagement", "comments", "likes", "interactive"]) else ("reach" if any(k in low for k in ["max reach", "maximum views", "pure reach"]) else "balanced")
-    risk_mode = "conservative" if any(k in low for k in ["conservative", "super safe", "stay safe", "very safe", "safe only", "low risk", "no risk", "verified only"]) else ("experimental" if any(k in low for k in ["experimental", "aggressive", "high upside"]) else "balanced")
+    risk_mode = "conservative" if any(k in low for k in ["conservative", "super safe", "stay safe", "very safe", "safe only", "low risk", "no risk", "verified only"]) else ("growth" if any(k in low for k in ["growth", "aggressive", "high upside"]) else "balanced")
     prefer_tut = any(k in low for k in ["tutorial", "review", "how-to", "how to", "evergreen"])
 
     return {

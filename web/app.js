@@ -749,19 +749,22 @@
           const m = cf.check_4_simulated_pricing || {};
           const fl = cf.check_4_flat_220_cpm || {};
           const sc = cf.spearman_corr_with_actual_next_post || {};
+          const acc = cf.panel_forecast_accuracy || {};
           return `
             <div class="proof-section">
-              <h3>Check 4 — vs. Most-Followed Creators (Real subscriberCount, n=${cf.creators_evaluated})</h3>
-              <p>Independent anonymized panel (<code>F-0001…F-${String(cf.creators_evaluated).padStart(4, "0")}</code>, zero PII). Spearman ρ w/ actual next post: <strong>${sc.format_aware_history_pred}</strong> (history) vs <strong>${sc.subscriber_count}</strong> (followers).</p>
+              <h3>Check 4 — Trained LightGBM q50 vs. Most-Followed (n=${cf.creators_evaluated}, ≥${cf.min_test_post_age_days}d old)</h3>
+              <p>Actual saved <code>lgb_q50.pkl</code> on 39 causal features (zero PII, <code>F-0001…F-${String(cf.creators_evaluated).padStart(4, "0")}</code>). MAE: <strong>${acc.trained_lgbm_q50_mae_log}</strong> (LGBM) vs <strong>${acc.recent_med5_mae_log}</strong> (Med-5). Spearman ρ: <strong>${sc.trained_lgbm_q50}</strong> (LGBM) vs <strong>${sc.subscriber_count}</strong> (subs).</p>
               <table class="proof-table">
-                <thead><tr><th>Strategy (₹10L)</th><th class="num">Picks</th><th class="num">Views ↑</th><th class="num">CPM ↓</th></tr></thead>
+                <thead><tr><th>Strategy (₹10L Budget)</th><th class="num">Picks</th><th class="num">Views ↑</th><th class="num">CPM ↓</th></tr></thead>
                 <tbody>
-                  <tr><td>Most-Followed (subs)</td><td class="num">${m.most_followed_subscribers?.creators_picked}</td><td class="num">${fmtShort(m.most_followed_subscribers?.realized_views)}</td><td class="num">₹${Math.round(m.most_followed_subscribers?.realized_cpm_inr || 0)}</td></tr>
-                  <tr><td><strong>Format-Aware / Price</strong></td><td class="num"><strong>${m.format_aware_per_inr?.creators_picked}</strong></td><td class="num"><strong>${fmtShort(m.format_aware_per_inr?.realized_views)}</strong></td><td class="num"><strong>₹${Math.round(m.format_aware_per_inr?.realized_cpm_inr || 0)}</strong></td></tr>
-                  <tr><td>Flat ₹220: Subs vs Ours</td><td class="num">${fl.most_followed_subscribers_flat220?.creators_picked} vs ${fl.format_aware_per_inr_flat220?.creators_picked}</td><td class="num">${fmtShort(fl.most_followed_subscribers_flat220?.realized_views)} vs ${fmtShort(fl.format_aware_per_inr_flat220?.realized_views)}</td><td class="num">₹${Math.round(fl.format_aware_per_inr_flat220?.realized_cpm_inr || 0)}</td></tr>
+                  <tr><td>Flat ₹220 · Most-Followed (subs)</td><td class="num">${fl.most_followed_subscribers_flat220?.creators_picked}</td><td class="num"><strong>${fmtShort(fl.most_followed_subscribers_flat220?.realized_views)}</strong></td><td class="num">₹${Number(fl.most_followed_subscribers_flat220?.realized_cpm_inr || 0).toFixed(1)}</td></tr>
+                  <tr><td>Flat ₹220 · Recent Med-5</td><td class="num">${fl.recent_med5_flat220?.creators_picked}</td><td class="num">${fmtShort(fl.recent_med5_flat220?.realized_views)}</td><td class="num">₹${Number(fl.recent_med5_flat220?.realized_cpm_inr || 0).toFixed(1)}</td></tr>
+                  <tr><td><strong>Flat ₹220 · LightGBM q50</strong></td><td class="num">${fl.trained_lgbm_q50_flat220?.creators_picked}</td><td class="num">${fmtShort(fl.trained_lgbm_q50_flat220?.realized_views)}</td><td class="num">₹${Number(fl.trained_lgbm_q50_flat220?.realized_cpm_inr || 0).toFixed(1)}</td></tr>
+                  <tr><td>Sim CPM · Most-Followed (subs)</td><td class="num">${m.most_followed_subscribers?.creators_picked}</td><td class="num">${fmtShort(m.most_followed_subscribers?.realized_views)}</td><td class="num">₹${Number(m.most_followed_subscribers?.realized_cpm_inr || 0).toFixed(1)}</td></tr>
+                  <tr><td><strong>Sim CPM · LightGBM q50</strong></td><td class="num"><strong>${m.trained_lgbm_q50_per_inr?.creators_picked}</strong></td><td class="num"><strong>${fmtShort(m.trained_lgbm_q50_per_inr?.realized_views)}</strong></td><td class="num"><strong>₹${Number(m.trained_lgbm_q50_per_inr?.realized_cpm_inr || 0).toFixed(1)}</strong></td></tr>
                 </tbody>
               </table>
-              <img class="proof-img" src="/api/plots/plot_check4_followers_2026.png" alt="Check 4 vs most-followed subscriberCount" style="margin-top:8px" />
+              <img class="proof-img" src="/api/plots/plot_check4_followers_2026.png" alt="Check 4 trained LightGBM vs most-followed subscriberCount" style="margin-top:8px" />
               <p style="font-size:11px;color:var(--ink-muted);margin-top:5px">${esc(cf.disclosure)}</p>
             </div>
           `;
