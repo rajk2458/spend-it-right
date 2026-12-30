@@ -449,6 +449,54 @@ def test_multibrief_ablation_artifact():
     assert client.get("/api/plots/plot_multibrief_ablation_2026.png").status_code == 200
 
 
+def test_budget_product_and_auto_avoid():
+    from llm.copilot import _deterministic_parse, _extract_budget_inr
+    from agents.campaign_auditor import infer_avoid_terms
+
+    assert _extract_budget_inr("10 lakh") == 1_000_000
+    assert _extract_budget_inr("5.5L") == 550_000
+    assert _extract_budget_inr("₹8lac") == 800_000
+    assert _extract_budget_inr("1.2Cr") == 12_000_000
+    assert _extract_budget_inr("half a crore") == 5_000_000
+    assert _extract_budget_inr("75k") == 75_000
+    assert _extract_budget_inr("1.5M") == 1_500_000
+    assert _extract_budget_inr("cut to 450000") == 450_000
+
+    # Real Indian products without budget must NOT falsely trigger clarify
+    for p in ("launching wireless earbuds for students", "herbal hair oil campaign", "fintech app for college"):
+        parsed = _deterministic_parse(p, None)
+        assert parsed["action"] == "create_plan", f"Falsely triggered clarify on: {p}"
+
+    # Auto-inferred avoid terms populated automatically without user typing "avoid"
+    av = [x["term"] for x in infer_avoid_terms("Sunscreen for college students")]
+    assert "bleach/fairness claims" in av and "betting/gambling" in av
+
+    from fastapi.testclient import TestClient
+    import api.main as api_main
+    client = TestClient(api_main.app)
+    plan = client.post("/api/plan", json={"brief": "Sunscreen for college students", "budget_inr": 1_000_000}).json()
+    assert len(plan.get("inferred_avoid_terms", [])) >= 4
+
+
+def test_check4_followers_real_artifact():
+    from fastapi.testclient import TestClient
+    import api.main as api_main
+
+    path = ROOT / "artifacts" / "check4_followers_2026.json"
+    assert path.exists(), "Missing check4_followers_2026.json"
+    d = json.loads(path.read_text(encoding="utf-8"))
+    assert d["creators_evaluated"] >= 30
+    assert d["privacy_guarantees"]["raw_channel_ids_saved"] is False
+    assert d["privacy_guarantees"]["raw_video_ids_saved"] is False
+    m = d["check_4_simulated_pricing"]
+    assert m["format_aware_per_inr"]["realized_views"] > m["most_followed_subscribers"]["realized_views"]
+    assert d["spearman_corr_with_actual_next_post"]["format_aware_history_pred"] > d["spearman_corr_with_actual_next_post"]["subscriber_count"]
+
+    client = TestClient(api_main.app)
+    assert client.get("/api/research").json().get("check4_followers") is not None
+    assert client.get("/api/plots/plot_check4_followers_2026.png").status_code == 200
+
+
 if __name__ == "__main__":
     test_fns = [(n, fn) for n, fn in list(globals().items()) if n.startswith("test_") and callable(fn)]
     for name, fn in test_fns:

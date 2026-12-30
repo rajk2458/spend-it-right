@@ -98,6 +98,18 @@ Evaluated across all **31,155 posts / 241 creators** (`0` creator overlap in eve
 
 - **Honest disclosures:** (1) On this single-post sunscreen window, removing **Trend Scout** did not change the top-15 picks (`Jaccard 1.00`); velocity matters most for seasonal/rapidly shifting briefs. (2) Removing **Brand-Fit** or **Auditor** lowers raw CPM slightly by picking off-topic (`68–80%` fit) or flagged accounts (`2.5–7.5%` review spend) — higher predicted/realized views do **not** guarantee higher real-world ROI. (3) **Jensen's inequality audit:** median log residual `+0.0935`, Duan smearing `2.307×`, `∑q50 / ∑actual = 0.984`.
 
+### 4B. Check 4 — Real *Most-Followed* (`subscriberCount`) Benchmark (`n = 50`, Zero PII)
+Fetched independently via official YouTube Data API v3 (`src/run_check4_followers_2026.py`, `742u`; raw IDs immediately discarded → `F-0001…F-0050`). **`subscriberCount` recorded `2026-12-30` (post-publish, NOT historical) — NEVER used as a model feature:**
+
+| Strategy (`₹10L` Budget, Identical Pricing) | Picks | Real Next Views ↑ | Actual CPM ↓ |
+| :--- | ---: | ---: | ---: |
+| Most-Followed (`subscriberCount`) | 5 | `321,255` (`0.32M`) | `₹3,112.8` |
+| Recent Med-5 / Price | 6 | `2,100,342` (`2.10M`) | `₹476.1` |
+| **Format-Aware History / Price** | **18** | **`4,462,149` (`4.46M`, `13.9×`)** | **`₹223.0`** |
+| *Flat `₹220` CPM:* Most-Followed vs. Ours | 6 vs **20** | `3.29M` vs **`3.94M` (`+19.7%`)** | `₹304` vs **`₹254`** |
+
+*Spearman ρ vs. actual next-post views:* **`subscriberCount = 0.5678`** vs. **`Format-Aware History = 0.7447`**.
+
 ### 5. Multi-Brief Controlled Ablation (3 Contrasting D2C Briefs, ₹10L, `≤15` Creators)
 | Brief | Full CPM | Core/Adj Fit | `J_Trend` (Δ picks) | `J_Audit` | `J_Fit` (Fit gain) |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -105,7 +117,9 @@ Evaluated across all **31,155 posts / 241 creators** (`0` creator overlap in eve
 | **Budget 5G Phone (Tech)** | **₹76.6** | **99.0%** | `1.00` (Δ0) | `0.79` | `0.04` (**`+99.0pp`**) |
 | **Protein Snack (Fitness)** | **₹30.4** | **100.0%** | `1.00` (Δ0) | `0.88` | `0.58` (**`+20.3pp`**) |
 
-*Key insight:* Across all 3 briefs, **Brand-Fit (`+20.3pp` to `+99.0pp` on-topic precision!)** and **Campaign Auditor (`J=0.79–0.88`)** drive real selection shifts. Trend Scout's multiplier is intentionally bounded to `[0.82, 1.22]`, keeping `J_Trend = 1.00` as a conservative tie-breaker rather than overwriting cross-creator efficiency.
+*Trend Scout insight:* Single-category briefs share one category multiplier (`J_Trend=1.00`). On a **cross-category brief** (*"Youth festival music & lifestyle drink, ₹10L"*), Rising `Music` (`1.14×`) / `Entertainment` (`1.05×`) vs. Cooling `Comedy` (`0.84×`) **flips 2 picks (`J_Trend = 0.83`)**.
+
+*Auto-inferred brand-safety avoid-list:* Automatically infers brief-specific exclusions (e.g., *bleach/fairness claims*, *steroids/crash diet*, *piracy/mod APK*, *betting/gambling*, *TV serial clips*) even when the user types no `"avoid ..."` clause, displayed right on the plan header.
 
 ### 6. Fee Robustness: Walk-Away Max Bids & ±30% Monte Carlo Stress Test (`POST /api/robustness`, `0.89s`)
 - **Sunscreen ₹10L (50 seeded trials, ±30% simultaneous quote shocks):** **`88.0%`** mean portfolio retention (`71.4%` worst case), **`16` Core Anchors** (`≥75%` retained), **`0` Price-Sensitive** picks, CPM `P10–P50–P90 = ₹119.1 – ₹125.8 – ₹135.3`, Views `P10–P50–P90 = 7.38M – 7.92M – 8.39M`.
@@ -155,7 +169,7 @@ python src/agents/drift_monitor.py        # Phase 4: statistical drift + residua
 python src/run_ablation_2026.py           # Phase 3: 6-way ablation + Jaccard stability
 python src/run_multibrief_ablation_2026.py # 3-brief controlled ablation
 python src/build_report_2026.py           # exact 5-page PDF -> report/spend_it_right_report.pdf
-python tests/test_core.py                 # 19/19 passing
+python tests/test_core.py                 # 21/21 passing
 uvicorn api.main:app --host 0.0.0.0 --port 8000
 ```
 

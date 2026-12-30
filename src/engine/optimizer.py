@@ -11,7 +11,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from agents.campaign_auditor import CampaignAuditor
+from agents.campaign_auditor import CampaignAuditor, infer_avoid_terms
 from agents.drift_monitor import compute_creator_drift_map
 from agents.influencer_intel import InfluencerIntel
 from agents.trend_scout import TrendScout, extract_topic_tags
@@ -642,6 +642,9 @@ class CampaignPlanner:
             f"and {len(conflicts_resolved)} agent disagreement(s) settled."
         )
 
+        inferred_avoid_list = [
+            {"term": x["term"], "reason": x["reason"]} for x in infer_avoid_terms(brief)
+        ]
         clean_overrides = {str(k).upper().strip(): int(v) for k, v in (fee_overrides or {}).items()}
         return {
             "brief": brief,
@@ -649,6 +652,7 @@ class CampaignPlanner:
             "objective": objective,
             "risk_mode": risk_mode,
             "avoid_terms": avoid_terms or [],
+            "inferred_avoid_terms": inferred_avoid_list,
             "prefer_tutorial": prefer_tutorial,
             "pinned_creators": pinned_creators or [],
             "excluded_creators": excluded_creators or [],

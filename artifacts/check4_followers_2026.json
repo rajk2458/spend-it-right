@@ -1,0 +1,62 @@
+{
+  "generated_at_utc": "2026-12-30T09:03:56.340354+00:00",
+  "quota_units_used": 742,
+  "budget_inr": 1000000,
+  "creators_evaluated": 50,
+  "subscriber_count_recorded_date": "2026-12-30",
+  "privacy_guarantees": {
+    "raw_channel_ids_saved": false,
+    "raw_channel_titles_saved": false,
+    "raw_video_ids_saved": false,
+    "anonymized_ids": "F-0001..F-0050"
+  },
+  "spearman_corr_with_actual_next_post": {
+    "subscriber_count": 0.5678,
+    "format_aware_history_pred": 0.7447
+  },
+  "check_4_simulated_pricing": {
+    "most_followed_subscribers": {
+      "creators_picked": 5,
+      "spent_inr": 1000000,
+      "budget_utilization_pct": 100.0,
+      "realized_views": 321255,
+      "realized_cpm_inr": 3112.8,
+      "total_followers_reached": 57960000
+    },
+    "recent_med5_per_inr": {
+      "creators_picked": 6,
+      "spent_inr": 1000000,
+      "budget_utilization_pct": 100.0,
+      "realized_views": 2100342,
+      "realized_cpm_inr": 476.1,
+      "total_followers_reached": 44975000
+    },
+    "format_aware_per_inr": {
+      "creators_picked": 18,
+      "spent_inr": 995000,
+      "budget_utilization_pct": 99.5,
+      "realized_views": 4462149,
+      "realized_cpm_inr": 223.0,
+      "total_followers_reached": 52925900
+    }
+  },
+  "check_4_flat_220_cpm": {
+    "most_followed_subscribers_flat220": {
+      "creators_picked": 6,
+      "spent_inr": 1000000,
+      "budget_utilization_pct": 100.0,
+      "realized_views": 3289194,
+      "realized_cpm_inr": 304.0,
+      "total_followers_reached": 54342000
+    },
+    "format_aware_per_inr_flat220": {
+      "creators_picked": 20,
+      "spent_inr": 1000000,
+      "budget_utilization_pct": 100.0,
+      "realized_views": 3937791,
+      "realized_cpm_inr": 253.9,
+      "total_followers_reached": 57175500
+    }
+  },
+  "disclosure": "subscriberCount values were fetched live on 2026-12-30 (post-publish, NOT historical) and are NEVER used as model features. They serve exclusively to run the official Check 4 comparison against naive 'most-followed creators' under identical \u20b910L budget & pricing. This panel is anonymized independently (F-0001..F-NNNN) because raw channelIds in the main C-XXXX archive were permanently discarded for privacy."
+}

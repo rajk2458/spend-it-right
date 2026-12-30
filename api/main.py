@@ -284,6 +284,7 @@ def research() -> dict[str, Any]:
         "creator_grouped": _load_json_opt("creator_grouped_validation_2026.json") if USE_2026 else None,
         "ablation": _load_json_opt(ab_file),
         "multibrief_ablation": _load_json_opt("multibrief_ablation_2026.json") if USE_2026 else None,
+        "check4_followers": _load_json_opt("check4_followers_2026.json") if USE_2026 else None,
         "drift": _load_json_opt("drift_report_2026.json") if USE_2026 else None,
         "comment_audit": _load_json_opt("comment_audit_2026.json") if USE_2026 else None,
         "limitations": limitations,
@@ -300,6 +301,7 @@ def get_plot(filename: str) -> FileResponse:
         "plot_ablation_2026.png", "plot_comments_2026.png",
         "plot_creator_grouped_2026.png", "plot_drift_2026.png",
         "plot_multibrief_ablation_2026.png",
+        "plot_check4_followers_2026.png",
     }
     if filename not in allowed:
         raise HTTPException(status_code=404, detail="Plot not found")

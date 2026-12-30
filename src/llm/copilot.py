@@ -19,23 +19,42 @@ import httpx
 from engine.optimizer import CampaignPlanner, _format_inr, _short_num
 from llm.number_guard import VERIFICATION_SCOPE, verify_numbers, verify_reply_safety
 
-LAKH_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:lakh|lac|lacs|lakhs|l)\b", re.IGNORECASE)
-CRORE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:crore|crores|cr)\b", re.IGNORECASE)
+LAKH_RE = re.compile(r"(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:lakhs?|lacs?|lk|l)\b", re.IGNORECASE)
+CRORE_RE = re.compile(r"(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:crores?|cr)\b", re.IGNORECASE)
+MILLION_RE = re.compile(r"(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:million|mn|m)\b", re.IGNORECASE)
+THOUSAND_RE = re.compile(r"(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:thousand|k)\b", re.IGNORECASE)
 RUPEE_RE = re.compile(r"(?:₹|rs\.?|inr)\s*(\d+(?:,\d+)+|\d{5,8})", re.IGNORECASE)
+BARE_BIG_NUM_RE = re.compile(r"(?<!\w)(\d{1,2}(?:,\d{2}){1,3},\d{3}|\d{5,8})(?!\w)")
 CREATOR_RE = re.compile(r"\bC[-\s]?0*(\d{1,4})\b", re.IGNORECASE)
 AVOID_RE = re.compile(r"\b(?:avoid|no|skip|exclude|without)\s+([a-zA-Z0-9\s-]{3,25}?)(?:[.,;]|and\b|$)", re.IGNORECASE)
 
 
 def _extract_budget_inr(text: str) -> int | None:
+    low = text.lower()
+    if "half a crore" in low or "half crore" in low:
+        return 5_000_000
+    if "half a lakh" in low or "half lakh" in low:
+        return 50_000
     m = CRORE_RE.search(text)
     if m:
         return int(round(float(m.group(1)) * 10_000_000))
+    m = MILLION_RE.search(text)
+    if m:
+        return int(round(float(m.group(1)) * 1_000_000))
     m = LAKH_RE.search(text)
     if m:
         return int(round(float(m.group(1)) * 100_000))
+    m = THOUSAND_RE.search(text)
+    if m:
+        return int(round(float(m.group(1)) * 1_000))
     m = RUPEE_RE.search(text)
     if m:
         return int(m.group(1).replace(",", ""))
+    # Fallback: bare Indian-formatted or 5–8 digit budget number (e.g., "cut to 600000" or "budget 4,50,000")
+    for bm in BARE_BIG_NUM_RE.findall(text):
+        val = int(bm.replace(",", ""))
+        if 25_000 <= val <= 50_000_000:
+            return val
     return None
 
 
@@ -61,11 +80,11 @@ def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> d
     if current_plan:
         updates: dict[str, Any] = {}
         is_budget_mod = budget is not None and (
-            any(k in low for k in ["cut", "reduce", "lower", "increase", "raise", "set budget", "change budget", "budget to", "make it", "shrink", "expand"])
+            any(k in low for k in ["cut", "reduce", "lower", "increase", "raise", "set budget", "change budget", "budget to", "make it", "shrink", "expand", "under", "only have", "drop budget", "bump"])
             or len(low.split()) <= 10
         )
         if is_budget_mod:
-            updates["budget_inr"] = max(50_000, min(budget, 5_000_000))
+            updates["budget_inr"] = max(50_000, min(budget, 10_000_000))
 
         if cid and any(k in low for k in ["drop", "remove", "exclude", "ban", "skip", "kick"]):
             updates["exclude_creator"] = cid
@@ -74,7 +93,9 @@ def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> d
 
         if any(k in low for k in ["safe", "super safe", "conservative", "low risk", "no risk", "verified only", "skip risky", "exclude risky", "trust only"]):
             updates["risk_mode"] = "conservative"
-        elif any(k in low for k in ["experimental", "aggressive", "high upside", "risky okay", "more risk"]):
+        elif any(k in low for k in ["growth", "aggressive", "high upside", "max upside"]):
+            updates["risk_mode"] = "growth"
+        elif any(k in low for k in ["experimental", "risky okay", "more risk"]):
             updates["risk_mode"] = "experimental"
         elif "balanced" in low:
             updates["risk_mode"] = "balanced"
@@ -100,10 +121,11 @@ def _deterministic_parse(message: str, current_plan: dict[str, Any] | None) -> d
 
     # 3) Check if initial brief is too vague (ask 1 concise clarifying question ONLY if helpful)
     domain_hints = [
-        "sunscreen", "skin", "serum", "cream", "beauty", "makeup",
-        "phone", "tech", "laptop", "gadget", "app", "saas", "software",
-        "fitness", "gym", "protein", "whey", "snack", "food", "drink", "coffee",
-        "fashion", "shoe", "watch", "college", "student", "gaming", "music", "book", "course",
+        "sunscreen", "skin", "serum", "cream", "moisturizer", "beauty", "makeup", "hair", "shampoo", "perfume", "deo", "deodorant",
+        "phone", "smartphone", "earbud", "headphone", "tech", "laptop", "tablet", "camera", "gadget", "app", "fintech", "saas", "software",
+        "fitness", "gym", "protein", "whey", "snack", "food", "drink", "coffee", "tea", "energy drink", "diet", "yoga", "cricket",
+        "fashion", "shoe", "sneaker", "kurti", "saree", "watch", "bag", "luggage", "sunglass", "mattress", "pet", "dog", "cat", "baby",
+        "college", "student", "gaming", "game", "music", "festival", "concert", "book", "course", "coding", "exam", "upsc", "jee", "neet", "travel",
     ]
     is_generic_vague = (
         not current_plan

@@ -24,40 +24,137 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 COMMENT_AUDIT_PATH = Path(__file__).resolve().parents[2] / "artifacts" / "comment_audit_2026.json"
 
-# Simple synonym expansion (incl. Hinglish) so plain-English briefs match real Indian YouTube titles/tags
+# Broad synonym expansion (incl. Hinglish) so plain-English briefs match real Indian YouTube titles/tags
 BRIEF_EXPANSIONS: dict[str, list[str]] = {
-    "sunscreen": ["skin", "skincare", "beauty", "makeup", "glow", "routine", "cream", "face", "summer", "hair", "grooming", "howto", "style", "fashion", "college", "student", "spf", "uv", "tan", "derma", "chehra", "garmi", "sunburn", "pa+++", "moisturizer", "acne", "oily"],
+    "sunscreen": ["skin", "skincare", "beauty", "makeup", "glow", "routine", "cream", "face", "summer", "hair", "grooming", "howto", "style", "fashion", "college", "student", "spf", "uv", "tan", "derma", "chehra", "garmi", "sunburn", "moisturizer", "acne", "oily"],
     "skincare": ["skin", "beauty", "serum", "makeup", "glow", "routine", "acne", "cream", "face", "spf", "howto", "style", "grooming", "derma", "cleanser", "moisturizer"],
+    "serum": ["skin", "skincare", "beauty", "acne", "glow", "routine", "derma", "vitamin c", "niacinamide", "face"],
+    "moisturizer": ["skin", "skincare", "beauty", "cream", "dry skin", "routine", "face", "winter"],
+    "hair": ["haircare", "shampoo", "oil", "hairfall", "dandruff", "grooming", "style", "beauty", "salon"],
+    "shampoo": ["hair", "haircare", "hairfall", "dandruff", "grooming", "beauty", "scalp"],
+    "perfume": ["fragrance", "deo", "deodorant", "grooming", "fashion", "style", "attar", "body spray", "college"],
+    "deodorant": ["perfume", "fragrance", "grooming", "sweat", "summer", "college", "fashion"],
     "college": ["student", "campus", "hostel", "exam", "youth", "study", "career", "fashion", "budget", "style", "lifestyle", "sasta", "freshers"],
     "student": ["college", "campus", "exam", "study", "youth", "career", "budget", "education", "lifestyle"],
     "phone": ["mobile", "smartphone", "tech", "unboxing", "review", "gadget", "camera", "android", "iphone", "5g", "snapdragon", "battery"],
-    "laptop": ["tech", "pc", "coding", "student", "review", "unboxing", "gadget", "college"],
+    "smartphone": ["phone", "mobile", "tech", "unboxing", "review", "gadget", "camera", "android", "5g", "battery"],
+    "earbud": ["tws", "audio", "headphone", "neckband", "anc", "bluetooth", "tech", "review", "unboxing", "gadget"],
+    "headphone": ["earbud", "tws", "audio", "bluetooth", "tech", "review", "unboxing", "gaming"],
+    "watch": ["smartwatch", "fashion", "style", "tech", "review", "unboxing", "fitness", "accessories"],
+    "laptop": ["tech", "pc", "coding", "student", "review", "unboxing", "gadget", "college", "work"],
+    "tablet": ["ipad", "tech", "student", "notes", "review", "unboxing", "gadget"],
+    "camera": ["photography", "vlog", "tech", "review", "video", "lens", "creator"],
     "fitness": ["gym", "workout", "diet", "health", "yoga", "protein", "weight", "running", "exercise", "whey", "fat loss"],
+    "protein": ["whey", "gym", "fitness", "workout", "diet", "muscle", "supplement", "healthy", "nutrition"],
+    "whey": ["protein", "gym", "fitness", "workout", "muscle", "supplement", "nutrition"],
+    "energy drink": ["drink", "beverage", "gym", "sports", "cricket", "festival", "music", "student", "gaming"],
+    "coffee": ["cafe", "drink", "beverage", "morning", "recipe", "lifestyle", "hostel", "study"],
+    "tea": ["chai", "drink", "beverage", "recipe", "morning", "healthy", "green tea"],
     "food": ["recipe", "cooking", "street", "kitchen", "taste", "snack", "biryani", "eat", "hostel", "khana"],
+    "snack": ["food", "healthy", "chips", "makhana", "protein", "hostel", "taste", "review", "diet"],
     "fashion": ["outfit", "haul", "style", "wear", "clothes", "shopping", "lookbook", "lifestyle", "beauty", "meesho", "myntra"],
+    "sneaker": ["shoe", "shoes", "footwear", "fashion", "outfit", "style", "haul", "running", "streetwear"],
+    "shoe": ["sneaker", "footwear", "fashion", "outfit", "style", "running", "sports"],
+    "kurti": ["fashion", "ethnic", "outfit", "haul", "meesho", "myntra", "saree", "style"],
+    "saree": ["fashion", "ethnic", "wedding", "haul", "style", "draping", "outfit"],
+    "bag": ["backpack", "luggage", "travel", "college", "fashion", "review", "unboxing"],
+    "luggage": ["travel", "bag", "trip", "suitcase", "vlog", "review"],
+    "sunglass": ["eyewear", "specs", "fashion", "style", "summer", "college", "accessories"],
+    "course": ["education", "study", "exam", "learn", "coding", "career", "skill", "upsc", "jee", "neet"],
+    "coding": ["programming", "developer", "laptop", "tech", "career", "placement", "course", "python", "web"],
+    "exam": ["study", "upsc", "jee", "neet", "ssc", "student", "college", "preparation", "tips"],
+    "fintech": ["finance", "money", "upi", "invest", "saving", "bank", "app", "credit", "student", "personal finance"],
+    "app": ["mobile", "software", "tech", "android", "iphone", "review", "productivity", "saas"],
+    "mattress": ["home", "sleep", "bedroom", "furniture", "review", "decor", "comfort"],
+    "pet": ["dog", "cat", "puppy", "kitten", "vlog", "food", "care", "cute"],
+    "baby": ["parenting", "mom", "diaper", "kid", "care", "family", "vlog"],
+    "cricket": ["sports", "match", "ipl", "batting", "fitness", "jersey", "vlog"],
+    "travel": ["trip", "vlog", "hotel", "flight", "tour", "explore", "india", "weekend"],
+    "festival": ["concert", "music", "dance", "college", "fest", "party", "event", "youth"],
+    "gaming": ["game", "esports", "bgmi", "pubg", "valorant", "stream", "pc", "phone"],
 }
 
 # Tiered category affinity: (core, adjacent, broad_overlap)
 CATEGORY_AFFINITY_TIERS: dict[str, dict[str, float]] = {
     "sunscreen": {"Howto & Style": 1.00, "People & Blogs": 0.72, "Education": 0.50, "Comedy": 0.45, "Entertainment": 0.36},
     "skincare": {"Howto & Style": 1.00, "People & Blogs": 0.72, "Entertainment": 0.32, "Comedy": 0.30},
+    "serum": {"Howto & Style": 1.00, "People & Blogs": 0.70, "Education": 0.40},
+    "moisturizer": {"Howto & Style": 1.00, "People & Blogs": 0.70},
+    "hair": {"Howto & Style": 1.00, "People & Blogs": 0.72},
+    "shampoo": {"Howto & Style": 1.00, "People & Blogs": 0.70},
     "beauty": {"Howto & Style": 1.00, "People & Blogs": 0.74, "Entertainment": 0.30},
     "makeup": {"Howto & Style": 1.00, "People & Blogs": 0.68},
+    "perfume": {"Howto & Style": 1.00, "People & Blogs": 0.72, "Entertainment": 0.38},
+    "deodorant": {"Howto & Style": 0.95, "People & Blogs": 0.72, "Sports": 0.55},
     "fashion": {"Howto & Style": 1.00, "People & Blogs": 0.72, "Entertainment": 0.40},
+    "sneaker": {"Howto & Style": 0.95, "People & Blogs": 0.72, "Sports": 0.68},
+    "shoe": {"Howto & Style": 0.92, "Sports": 0.78, "People & Blogs": 0.68},
+    "kurti": {"Howto & Style": 1.00, "People & Blogs": 0.75},
+    "saree": {"Howto & Style": 1.00, "People & Blogs": 0.75, "Entertainment": 0.38},
+    "bag": {"Howto & Style": 0.90, "People & Blogs": 0.72, "Science & Technology": 0.50},
+    "luggage": {"People & Blogs": 0.95, "Howto & Style": 0.78, "Entertainment": 0.42},
+    "sunglass": {"Howto & Style": 0.98, "People & Blogs": 0.70},
     "college": {"Comedy": 0.65, "Education": 0.65, "Howto & Style": 0.68, "People & Blogs": 0.65, "Science & Technology": 0.55, "Entertainment": 0.45},
     "student": {"Education": 0.85, "Howto & Style": 0.62, "Comedy": 0.58, "Science & Technology": 0.58, "People & Blogs": 0.58, "Entertainment": 0.40},
     "tech": {"Science & Technology": 1.00, "Education": 0.68, "Entertainment": 0.35},
     "phone": {"Science & Technology": 1.00, "Education": 0.55, "Entertainment": 0.35},
+    "smartphone": {"Science & Technology": 1.00, "Education": 0.55, "Entertainment": 0.35},
+    "earbud": {"Science & Technology": 1.00, "Gaming": 0.60, "Music": 0.55},
+    "headphone": {"Science & Technology": 1.00, "Gaming": 0.65, "Music": 0.55},
+    "watch": {"Science & Technology": 0.92, "Howto & Style": 0.85, "People & Blogs": 0.65},
     "laptop": {"Science & Technology": 1.00, "Education": 0.70},
+    "tablet": {"Science & Technology": 1.00, "Education": 0.75},
+    "camera": {"Science & Technology": 1.00, "People & Blogs": 0.70},
     "gadget": {"Science & Technology": 1.00},
+    "app": {"Science & Technology": 0.95, "Education": 0.72, "People & Blogs": 0.55},
+    "fintech": {"Education": 0.95, "Science & Technology": 0.82, "People & Blogs": 0.58},
+    "saas": {"Science & Technology": 0.95, "Education": 0.82},
+    "coding": {"Education": 1.00, "Science & Technology": 0.95},
+    "course": {"Education": 1.00, "Science & Technology": 0.65, "People & Blogs": 0.50},
+    "exam": {"Education": 1.00, "People & Blogs": 0.50},
     "fitness": {"Sports": 0.95, "Howto & Style": 0.85, "People & Blogs": 0.65, "Education": 0.58},
+    "protein": {"Sports": 0.95, "Howto & Style": 0.88, "People & Blogs": 0.62, "Education": 0.55},
+    "whey": {"Sports": 0.95, "Howto & Style": 0.85, "People & Blogs": 0.60},
+    "energy drink": {"Sports": 0.92, "Entertainment": 0.78, "Music": 0.72, "Gaming": 0.68, "Comedy": 0.60},
+    "coffee": {"Howto & Style": 0.90, "People & Blogs": 0.82, "Entertainment": 0.45},
+    "tea": {"Howto & Style": 0.90, "People & Blogs": 0.78},
     "food": {"Howto & Style": 0.95, "People & Blogs": 0.75, "Entertainment": 0.42},
+    "snack": {"Howto & Style": 0.92, "People & Blogs": 0.75, "Sports": 0.65, "Entertainment": 0.40},
+    "mattress": {"Howto & Style": 0.92, "People & Blogs": 0.78, "Science & Technology": 0.52},
+    "pet": {"People & Blogs": 0.95, "Entertainment": 0.68, "Howto & Style": 0.62},
+    "baby": {"People & Blogs": 0.95, "Howto & Style": 0.82, "Education": 0.52},
+    "cricket": {"Sports": 1.00, "Entertainment": 0.62, "Comedy": 0.52, "People & Blogs": 0.55},
+    "travel": {"People & Blogs": 1.00, "Entertainment": 0.65, "Howto & Style": 0.55},
+    "festival": {"Music": 0.95, "Entertainment": 0.90, "Comedy": 0.62, "People & Blogs": 0.62},
     "music": {"Music": 1.00, "Entertainment": 0.50},
     "game": {"Gaming": 1.00, "Science & Technology": 0.48, "Entertainment": 0.42},
+    "gaming": {"Gaming": 1.00, "Science & Technology": 0.52, "Entertainment": 0.42},
 }
 
 # Product-intent briefs get stronger weight on the primary product category
-PRODUCT_KEYWORDS = {"sunscreen", "skincare", "beauty", "makeup", "fashion", "phone", "laptop", "gadget", "fitness", "food", "music", "game"}
+PRODUCT_KEYWORDS = set(CATEGORY_AFFINITY_TIERS.keys()) - {"college", "student"}
+
+# Regex rules for automatic inferred brand-safety / off-topic exclusions
+INFERRED_AVOID_RULES: list[tuple[str, str, str, list[str]]] = [
+    ("betting/gambling", r"\b(1xbet|betting|gambl|teen patti|rummy|dream11|satta|casino|aviator game)\b", "Brand-safety: wagering/gambling promotions", ["all"]),
+    ("scam/spam promos", r"\b(telegram.*earn|guaranteed profit|double money|instant loan scam|free giveaway link)\b", "Brand-safety: high-risk spam or scam claims", ["all"]),
+    ("TV serial clips", r"\b(full episode|serial|promo episode|today episode|highlights episode)\b", "Off-topic: episodic TV clip reposts", ["all"]),
+    ("bleach/fairness claims", r"\b(skin whitening|permanent fair|instant gore|bleach face|fairness cream)\b", "Compliance: misleading fairness/bleach claims", ["sunscreen", "skincare", "serum", "moisturizer", "beauty", "makeup"]),
+    ("steroids/crash diet", r"\b(steroid|sarms|weight loss in 3 days|fat burner pill|extreme fasting)\b", "Health safety: unverified steroid/crash-diet claims", ["fitness", "protein", "whey", "snack", "food", "energy drink"]),
+    ("piracy/mod APK", r"\b(mod apk|cracked|free premium apk|pirated|torrent)\b", "Legal safety: piracy/mod APK content", ["phone", "smartphone", "laptop", "tablet", "app", "fintech", "saas", "coding", "gaming", "game"]),
+    ("crypto pump/scams", r"\b(crypto pump|100x coin|binance signal|trading bot profit)\b", "Financial safety: speculative crypto signals", ["fintech", "app", "saas", "student", "college", "course", "exam"]),
+    ("adult/explicit", r"\b(18\+|nsfw|onlyfans|adult comedy|bold scene)\b", "Audience safety: mature/explicit content", ["student", "college", "exam", "course", "baby", "pet"]),
+]
+
+
+def infer_avoid_terms(brief: str) -> list[dict[str, str]]:
+    """Automatically infer brand-safety & compliance exclusions from the plain-English brief."""
+    low = (brief or "").lower()
+    inferred: list[dict[str, str]] = []
+    for label, pattern, reason, scopes in INFERRED_AVOID_RULES:
+        if "all" in scopes or any(kw in low for kw in scopes):
+            inferred.append({"term": label, "pattern": pattern, "reason": reason})
+    return inferred
 
 
 def _robust_z(val: float, med: float, mad: float) -> float:
@@ -275,6 +372,8 @@ class CampaignAuditor:
         is_product_brief = any(k in low_brief for k in PRODUCT_KEYWORDS)
 
         avoid_pats = [re.compile(re.escape(t.strip()), re.IGNORECASE) for t in (avoid_terms or []) if t.strip()]
+        inferred_rules = infer_avoid_terms(brief)
+        inferred_pats = [(rule["term"], re.compile(rule["pattern"], re.IGNORECASE), rule["reason"]) for rule in inferred_rules]
 
         results: dict[str, dict[str, Any]] = {}
         for cid, idx in self.cid_to_idx.items():
@@ -320,6 +419,7 @@ class CampaignAuditor:
             fit_score = round(float(np.clip((0.40 * text_fit + 0.60 * cat_fit) * format_mult, 0.05, 1.0)), 3)
 
             avoid_hit = any(p.search(base["text_blob"]) for p in avoid_pats)
+            inferred_hits = [term for term, pat, _ in inferred_pats if pat.search(base["text_blob"])]
             status = base["status"]
             penalty = base["audit_penalty"]
 
@@ -328,6 +428,12 @@ class CampaignAuditor:
                 status = "Excluded (Avoid Term)"
                 penalty = 0.0
                 checks.insert(0, "Content matches a topic the manager asked to avoid.")
+            elif inferred_hits:
+                fit_score = round(max(0.08, fit_score * 0.45), 3)
+                penalty = min(penalty, 0.55)
+                if status == "Verified":
+                    status = "Needs Review"
+                checks.insert(0, f"Auto-avoided signal ({', '.join(inferred_hits[:2])}) inferred from brief.")
 
             results[cid] = {
                 "creator_id": cid,
