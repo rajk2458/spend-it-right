@@ -1499,3 +1499,439 @@ body {
     opacity: 1;
   }
 }
+
+/* ==========================================================================
+   Elite Research Upgrade — Neumorphic Extensions (Phases 7, 8 & 9)
+   ========================================================================== */
+
+.btn-demo {
+  color: var(--accent-soft);
+  box-shadow: var(--neu-active-glow);
+}
+
+/* Guided 9-Step Judge Demo Bar */
+.demo-bar {
+  position: sticky;
+  top: 58px;
+  z-index: 19;
+  padding: 10px 18px;
+  background: rgba(220, 231, 245, 0.94);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 18px rgba(183, 198, 218, 0.55);
+  animation: fadeUp 0.25s var(--ease);
+}
+
+.demo-bar-inner {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.demo-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.demo-step-badge {
+  background: var(--bg);
+  color: var(--accent-soft);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  box-shadow: var(--neu-inset-sm);
+  white-space: nowrap;
+}
+
+.demo-step-text {
+  font-size: 12.8px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.demo-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-demo-next {
+  padding: 7px 14px;
+  font-size: 12px;
+}
+
+.btn-demo-exit {
+  width: 30px;
+  height: 30px;
+  font-size: 16px;
+}
+
+/* Phase 2: 3-Strategy Comparison Strip */
+.strategy-strip-wrap {
+  margin-top: 16px;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  box-shadow: var(--neu-raise-md);
+}
+
+.strategy-strip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.sim-disclaimer {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.strategy-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .strategy-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+.strategy-card {
+  border: none;
+  text-align: left;
+  background: var(--bg);
+  border-radius: var(--radius-md);
+  padding: 13px 14px;
+  box-shadow: var(--neu-raise-sm);
+  cursor: pointer;
+  color: var(--ink);
+  font-family: var(--sans);
+  transition: box-shadow var(--ease), transform var(--ease);
+}
+
+.strategy-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--neu-active-glow);
+}
+
+.strategy-card.active {
+  background: var(--surface-elevated);
+  box-shadow: var(--neu-inset-sm), 0 0 0 2px var(--accent-glow-strong);
+}
+
+.strategy-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.strategy-card-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.strategy-card-tag {
+  font-size: 10px;
+  font-family: var(--mono);
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--accent-soft);
+  background: var(--surface);
+  box-shadow: var(--neu-raise-sm);
+}
+
+.strategy-card-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+}
+
+.strategy-card-stats strong {
+  font-family: var(--mono);
+  color: var(--ink);
+}
+
+/* Phase 7: Collapsible Simulator Controls */
+.sim-controls-details {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  padding: 12px 18px;
+  box-shadow: var(--neu-raise-sm);
+}
+
+.sim-controls-details summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  flex-wrap: wrap;
+}
+
+.sim-controls-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.sim-controls-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+@media (max-width: 780px) {
+  .sim-controls-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .sim-controls-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sim-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+.sim-field input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.sim-select {
+  border: none;
+  border-radius: 12px;
+  padding: 9px 11px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--bg);
+  box-shadow: var(--neu-inset-sm);
+}
+
+.sim-btns {
+  flex-direction: row;
+  gap: 8px;
+}
+
+.btn-sim-run,
+.btn-sim-reset {
+  padding: 8px 12px;
+  font-size: 12px;
+  flex: 1;
+}
+
+.sim-hint-note {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+/* Phase 5: Per-Creator Decision Explainability Accordion */
+.badge-drift {
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--amber);
+}
+
+.badge-custom {
+  background: rgba(217, 70, 239, 0.14);
+  color: var(--accent-soft);
+}
+
+.explain-panel {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  box-shadow: var(--neu-inset-sm);
+  font-size: 12px;
+  color: var(--ink-secondary);
+  animation: fadeIn 0.2s var(--ease);
+}
+
+.explain-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+@media (max-width: 640px) {
+  .explain-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.explain-box {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 9px 11px;
+  box-shadow: var(--neu-raise-sm);
+}
+
+.explain-box h4 {
+  margin: 0 0 4px;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.explain-box p,
+.explain-box li {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.explain-box ul {
+  margin: 2px 0 0;
+  padding-left: 15px;
+}
+
+.fee-override-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  flex-wrap: wrap;
+}
+
+.fee-override-input {
+  width: 110px;
+  border: none;
+  border-radius: 10px;
+  padding: 5px 8px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink);
+  background: var(--bg);
+  box-shadow: var(--neu-inset-sm);
+}
+
+/* Phase 8: Tabbed Technical Validation Dashboard */
+.research-tabs {
+  display: flex;
+  gap: 7px;
+  padding: 10px 20px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+
+.research-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.rtab {
+  border: none;
+  background: var(--bg);
+  color: var(--ink-secondary);
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 999px;
+  box-shadow: var(--neu-raise-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: box-shadow var(--ease), color var(--ease);
+}
+
+.rtab.active {
+  color: var(--accent-soft);
+  box-shadow: var(--neu-inset-sm), 0 0 0 1.5px var(--accent-glow-strong);
+}
+
+.kpi-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+
+@media (max-width: 520px) {
+  .kpi-mini-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kpi-mini {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 9px 10px;
+  box-shadow: var(--neu-inset-sm);
+}
+
+.kpi-mini .k-lbl {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.kpi-mini .k-val {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+.svg-hist-wrap {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 10px;
+  box-shadow: var(--neu-inset-sm);
+  margin-top: 8px;
+}
+
+.svg-hist-wrap svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.status-pill-repro {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(22, 163, 74, 0.14);
+  color: var(--mint);
+}
+

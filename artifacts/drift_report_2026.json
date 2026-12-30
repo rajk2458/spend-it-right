@@ -1,0 +1,453 @@
+{
+  "generated_at_utc": "2026-12-30T06:52:50.865104+00:00",
+  "detection_date": "2026-11-13",
+  "methods": {
+    "creator_shift": "Two-sided Mann-Whitney U test (p < 0.05) + log-median shift (recent 6 vs prior 24 posts)",
+    "format_shift": "Absolute change >= 30pp in Short (<=180s) upload share (recent 8 vs prior 24 posts)",
+    "distribution_drift": "Population Stability Index (PSI: <0.10 stable, 0.10\u20130.25 moderate, >=0.25 major) + two-sample KS test",
+    "error_drift": "LightGBM q50 MAE(log1p) on calibration window vs unseen future test window"
+  },
+  "non_accusatory_note": "Drift flags indicate changed audience behavior, format shifts, or stale history \u2014 NOT creator fraud. Review analytics before scaling spend.",
+  "creator_summary": {
+    "total_creators_monitored": 234,
+    "by_type": {
+      "Stable": 202,
+      "Performance Drop": 12,
+      "Format Shift": 4,
+      "Stale Statistics": 4,
+      "Unexplained Spike": 11,
+      "Insufficient History": 1
+    },
+    "by_severity": {
+      "None": 202,
+      "High": 6,
+      "Medium": 22,
+      "Low": 4
+    },
+    "high_or_medium_flagged_count": 28
+  },
+  "top_flagged_creators": [
+    {
+      "creator_id": "C-0006",
+      "drift_type": "Performance Drop",
+      "severity": "High",
+      "detection_date": "2026-11-13",
+      "days_since_last_post": 14.0,
+      "prior_posts": 101,
+      "recent_log_shift": -2.67,
+      "mann_whitney_p": 0.0438,
+      "format_shift_pp": 62.5,
+      "evidence": "Recent 6 posts dropped 93% vs. prior baseline (p=0.044); Format mix shifted +62pp toward Shorts (0%\u219262% Shorts)",
+      "suggested_response": "Use format-matched history (Short\u2192Short or Long\u2192Long) and specify deliverable format in brief.",
+      "reliability_warning": "High reliability warning (Performance Drop): Recent 6 posts dropped 93% vs. prior baseline (p=0.044)"
+    },
+    {
+      "creator_id": "C-0018",
+      "drift_type": "Performance Drop",
+      "severity": "High",
+      "detection_date": "2026-11-13",
+      "days_since_last_post": 52.9,
+      "prior_posts": 17,
+      "recent_log_shift": -2.621,
+      "mann_whitney_p": 0.0019,
+      "format_shift_pp": 0.0,
+      "evidence": "Stale history (53 days since last observed upload); Recent 6 posts dropped 93% vs. prior baseline (p=0.002)",
+      "suggested_response": "Anchor planning to recent 6 posts rather than older highs; review creative change.",
+      "reliability_warning": "High reliability warning (Performance Drop): Stale history (53 days since last observed upload)"
+    },
+    {
+      "creator_id": "C-0032",
+      "drift_type": "Performance Drop",
+      "severity": "High",
+      "detection_date": "2026-11-13",
+      "days_since_last_post": 4.3,
+      "prior_posts": 58,
+      "recent_log_shift": -2.619,
+      "mann_whitney_p": 0.0129,
+      "format_shift_pp": -12.5,
+      "evidence": "Recent 6 posts dropped 93% vs. prior baseline (p=0.013)",
+      "suggested_response": "Anchor planning to recent 6 posts rather than older highs; review creative change.",
+      "reliability_warning": "High reliability warning (Performance Drop): Recent 6 posts dropped 93% vs. prior baseline (p=0.013)"
+    },
+    {
+      "creator_id": "C-0201",
+      "drift_type": "Performance Drop",
+      "severity": "High",
+      "detection_date": "2026-11-13",
+      "days_since_last_post": 1.1,
+      "prior_posts": 127,
+      "recent_log_shift": -2.307,
+      "mann_whitney_p": 0.001,
+      "format_shift_pp": 0.0,
+      "evidence": "Recent 6 posts dropped 90% vs. prior baseline (p=0.001)",
+      "suggested_response": "Anchor planning to recent 6 posts rather than older highs; review creative change.",
+      "reliability_warning": "High reliability warning (Performance Drop): Recent 6 posts dropped 90% vs. prior baseline (p=0.001)"
+    },
+    {
+      "creator_id": "C-0070",
+      "drift_type": "Performance Drop",
+      "severity": "High",
+      "detection_date": "2026-11-13",
+      "days_since_last_post": 0.1,
+      "prior_posts": 130,
+      "recent_log_shift": -1.41,
+      "mann_whitney_p": 0.0153,
+      "format_shift_pp": 0.0,
+      "evidence": "Recent 6 posts dropped 76% vs. prior baseline (p=0.015)",
+      "suggested_response": "Anchor planning to recent 6 posts rather than older highs; review creative change.",
+      "reliability_warning": "High reliability warning (Performance Drop): Recent 6 posts dropped 76% vs. prior baseline (p=0.015)"
+    },
+    {
+      "creator_id": "C-0163",
+      "drift_type": "Performance Drop",
+      "severity": "High",
+      "detection_date": "2026-11-13",
+      "days_since_last_post": 0.2,
+      "prior_posts": 110,
+      "recent_log_shift": -1.397,
+      "mann_whitney_p": 0.0021,
+      "format_shift_pp": 0.0,
+      "evidence": "Recent 6 posts dropped 75% vs. prior baseline (p=0.002)",
+      "suggested_response": "Anchor planning to recent 6 posts rather than older highs; review creative change.",
+      "reliability_warning": "High reliability warning (Performance Drop): Recent 6 posts dropped 75% vs. prior baseline (p=0.002)"
+    },
+    {
+      "creator_id": "C-0230",
+      "drift_type": "Unexplained Spike",
+      "severity": "Medium",
+      "detection_date": "2026-11-13",
+      "days_since_last_post": 1.0,
+      "prior_posts": 53,
+      "recent_log_shift": 2.164,
+      "mann_whitney_p": 0.0129,
+      "format_shift_pp": -37.5,
+      "evidence": "Recent 6 posts jumped 8.70\u00d7 vs. prior baseline (p=0.013); Format mix shifted -38pp toward Long-form (75%\u219238% Shorts)",
+      "suggested_response": "Use format-matched history (Short\u2192Short or Long\u2192Long) and specify deliverable format in brief.",
+      "reliability_warning": "Medium reliability warning (Unexplained Spike): Recent 6 posts jumped 8.70\u00d7 vs. prior baseline (p=0.013)"
+    },
+    {
+      "creator_id": "C-0234",
+      "drift_type": "Unexplained Spike",
+      "severity": "Medium",
+      "detection_date": "2026-11-13",
+      "days_since_last_post": 0.1,
+      "prior_posts": 48,
+      "recent_log_shift": 1.798,
+      "mann_whitney_p": 0.0438,
+      "format_shift_pp": 0.0,
+      "evidence": "Recent 6 posts jumped 6.03\u00d7 vs. prior baseline (p=0.044)",
+      "suggested_response": "Check whether surge is organic format breakout or one-off viral event before scaling spend.",
+      "reliability_warning": "Medium reliability warning (Unexplained Spike): Recent 6 posts jumped 6.03\u00d7 vs. prior baseline (p=0.044)"
+    },
+    {
+      "creator_id": "C-0038",
+      "drift_type": "Unexplained Spike",
+      "severity": "Medium",
+      "detection_date": "2026-11-13",
+      "days_since_last_post": 1.0,
+      "prior_posts": 138,
+      "recent_log_shift": 1.742,
+      "mann_whitney_p": 0.0438,
+      "format_shift_pp": 0.0,
+      "evidence": "Recent 6 posts jumped 5.71\u00d7 vs. prior baseline (p=0.044)",
+      "suggested_response": "Check whether surge is organic format breakout or one-off viral event before scaling spend.",
+      "reliability_warning": "Medium reliability warning (Unexplained Spike): Recent 6 posts jumped 5.71\u00d7 vs. prior baseline (p=0.044)"
+    },
+    {
+      "creator_id": "C-0225",
+      "drift_type": "Unexplained Spike",
+      "severity": "Medium",
+      "detection_date": "2026-11-13",
+      "days_since_last_post": 5.4,
+      "prior_posts": 143,
+      "recent_log_shift": 1.559,
+      "mann_whitney_p": 0.0021,
+      "format_shift_pp": -12.5,
+      "evidence": "Recent 6 posts jumped 4.75\u00d7 vs. prior baseline (p=0.002)",
+      "suggested_response": "Check whether surge is organic format breakout or one-off viral event before scaling spend.",
+      "reliability_warning": "Medium reliability warning (Unexplained Spike): Recent 6 posts jumped 4.75\u00d7 vs. prior baseline (p=0.002)"
+    },
+    {
+      "creator_id": "C-0086",
+      "drift_type": "Unexplained Spike",
+      "severity": "Medium",
+      "detection_date": "2026-11-13",
+      "days_since_last_post": 1.9,
+      "prior_posts": 132,
+      "recent_log_shift": 1.479,
+      "mann_whitney_p": 0.0091,
+      "format_shift_pp": 0.0,
+      "evidence": "Recent 6 posts jumped 4.39\u00d7 vs. prior baseline (p=0.009)",
+      "suggested_response": "Check whether surge is organic format breakout or one-off viral event before scaling spend.",
+      "reliability_warning": "Medium reliability warning (Unexplained Spike): Recent 6 posts jumped 4.39\u00d7 vs. prior baseline (p=0.009)"
+    },
+    {
+      "creator_id": "C-0080",
+      "drift_type": "Unexplained Spike",
+      "severity": "Medium",
+      "detection_date": "2026-11-13",
+      "days_since_last_post": 0.2,
+      "prior_posts": 95,
+      "recent_log_shift": 1.352,
+      "mann_whitney_p": 0.0153,
+      "format_shift_pp": 0.0,
+      "evidence": "Recent 6 posts jumped 3.87\u00d7 vs. prior baseline (p=0.015)",
+      "suggested_response": "Check whether surge is organic format breakout or one-off viral event before scaling spend.",
+      "reliability_warning": "Medium reliability warning (Unexplained Spike): Recent 6 posts jumped 3.87\u00d7 vs. prior baseline (p=0.015)"
+    }
+  ],
+  "format_drift": {
+    "Shorts (<=180s)": {
+      "train_n": 15383,
+      "test_n": 4663,
+      "train_med_views": 70059,
+      "test_med_views": 41090,
+      "psi": 0.0724,
+      "ks_stat": 0.1071,
+      "ks_p_value": 0.0,
+      "severity": "Low"
+    },
+    "Long-form (>180s)": {
+      "train_n": 4867,
+      "test_n": 1568,
+      "train_med_views": 128668,
+      "test_med_views": 126624,
+      "psi": 0.1137,
+      "ks_stat": 0.115,
+      "ks_p_value": 0.0,
+      "severity": "Medium"
+    }
+  },
+  "category_drift": {
+    "Comedy": {
+      "category_name": "Comedy",
+      "train_n": 1324,
+      "test_n": 323,
+      "psi": 0.7442,
+      "ks_stat": 0.2022,
+      "ks_p_value": 0.0,
+      "severity": "High",
+      "med_views_change_pct": -45.9
+    },
+    "Education": {
+      "category_name": "Education",
+      "train_n": 1196,
+      "test_n": 520,
+      "psi": 0.2917,
+      "ks_stat": 0.1677,
+      "ks_p_value": 0.0,
+      "severity": "High",
+      "med_views_change_pct": -45.1
+    },
+    "Entertainment": {
+      "category_name": "Entertainment",
+      "train_n": 2226,
+      "test_n": 615,
+      "psi": 0.0931,
+      "ks_stat": 0.1227,
+      "ks_p_value": 0.0,
+      "severity": "Low",
+      "med_views_change_pct": -42.0
+    },
+    "Gaming": {
+      "category_name": "Gaming",
+      "train_n": 497,
+      "test_n": 454,
+      "psi": 0.9742,
+      "ks_stat": 0.3917,
+      "ks_p_value": 0.0,
+      "severity": "High",
+      "med_views_change_pct": -61.9
+    },
+    "Howto & Style": {
+      "category_name": "Howto & Style",
+      "train_n": 4350,
+      "test_n": 1125,
+      "psi": 0.1246,
+      "ks_stat": 0.1532,
+      "ks_p_value": 0.0,
+      "severity": "Medium",
+      "med_views_change_pct": -42.5
+    },
+    "Music": {
+      "category_name": "Music",
+      "train_n": 350,
+      "test_n": 403,
+      "psi": 0.4515,
+      "ks_stat": 0.2545,
+      "ks_p_value": 0.0,
+      "severity": "High",
+      "med_views_change_pct": -70.4
+    },
+    "People & Blogs": {
+      "category_name": "People & Blogs",
+      "train_n": 7223,
+      "test_n": 1679,
+      "psi": 0.0899,
+      "ks_stat": 0.084,
+      "ks_p_value": 0.0,
+      "severity": "Low",
+      "med_views_change_pct": -22.6
+    },
+    "Science & Technology": {
+      "category_name": "Science & Technology",
+      "train_n": 2406,
+      "test_n": 830,
+      "psi": 0.2672,
+      "ks_stat": 0.1999,
+      "ks_p_value": 0.0,
+      "severity": "High",
+      "med_views_change_pct": -64.1
+    },
+    "Sports": {
+      "category_name": "Sports",
+      "train_n": 655,
+      "test_n": 277,
+      "psi": 1.215,
+      "ks_stat": 0.4667,
+      "ks_p_value": 0.0,
+      "severity": "High",
+      "med_views_change_pct": -91.4
+    }
+  },
+  "model_error_drift": {
+    "cal_n": 4674,
+    "test_n": 6231,
+    "overall_cal_mae": 0.8631,
+    "overall_test_mae": 0.8694,
+    "overall_delta_mae": 0.0063,
+    "overall_status": "Stable",
+    "by_category": [
+      {
+        "category_name": "Comedy",
+        "cal_n": 141,
+        "test_n": 323,
+        "cal_mae": 0.7534,
+        "test_mae": 0.8408,
+        "delta_mae": 0.0874,
+        "status": "Stable"
+      },
+      {
+        "category_name": "Education",
+        "cal_n": 331,
+        "test_n": 520,
+        "cal_mae": 0.9317,
+        "test_mae": 0.9246,
+        "delta_mae": -0.0071,
+        "status": "Stable"
+      },
+      {
+        "category_name": "Entertainment",
+        "cal_n": 382,
+        "test_n": 615,
+        "cal_mae": 0.8267,
+        "test_mae": 0.9079,
+        "delta_mae": 0.0812,
+        "status": "Stable"
+      },
+      {
+        "category_name": "Gaming",
+        "cal_n": 276,
+        "test_n": 454,
+        "cal_mae": 0.6002,
+        "test_mae": 0.6651,
+        "delta_mae": 0.0649,
+        "status": "Stable"
+      },
+      {
+        "category_name": "Howto & Style",
+        "cal_n": 984,
+        "test_n": 1125,
+        "cal_mae": 0.9142,
+        "test_mae": 0.9046,
+        "delta_mae": -0.0096,
+        "status": "Stable"
+      },
+      {
+        "category_name": "Music",
+        "cal_n": 111,
+        "test_n": 403,
+        "cal_mae": 0.8239,
+        "test_mae": 1.3292,
+        "delta_mae": 0.5053,
+        "status": "Degraded"
+      },
+      {
+        "category_name": "People & Blogs",
+        "cal_n": 1384,
+        "test_n": 1679,
+        "cal_mae": 0.8519,
+        "test_mae": 0.8149,
+        "delta_mae": -0.037,
+        "status": "Stable"
+      },
+      {
+        "category_name": "Science & Technology",
+        "cal_n": 902,
+        "test_n": 830,
+        "cal_mae": 0.9281,
+        "test_mae": 0.8446,
+        "delta_mae": -0.0835,
+        "status": "Improved"
+      },
+      {
+        "category_name": "Sports",
+        "cal_n": 162,
+        "test_n": 277,
+        "cal_mae": 0.7998,
+        "test_mae": 0.6437,
+        "delta_mae": -0.1561,
+        "status": "Improved"
+      }
+    ]
+  },
+  "test_residual_distribution": {
+    "bin_edges": [
+      -4.0,
+      -3.5,
+      -3.0,
+      -2.5,
+      -2.0,
+      -1.5,
+      -1.0,
+      -0.5,
+      0.0,
+      0.5,
+      1.0,
+      1.5,
+      2.0,
+      2.5,
+      3.0,
+      3.5,
+      4.0
+    ],
+    "counts": [
+      22,
+      19,
+      42,
+      124,
+      245,
+      510,
+      1020,
+      1390,
+      1143,
+      721,
+      398,
+      243,
+      133,
+      90,
+      61,
+      70
+    ],
+    "median_residual": -0.0905,
+    "iqr_residual": 1.2666,
+    "within_1_log_pct": 68.6
+  },
+  "shorts_regime_shift": {
+    "youtube_shorts_replay_change_date": "2025-03-31",
+    "pre_change_shorts_count": 467,
+    "pre_change_shorts_median_views": 19114,
+    "post_change_shorts_count": 23080,
+    "post_change_shorts_median_views": 62196
+  }
+}

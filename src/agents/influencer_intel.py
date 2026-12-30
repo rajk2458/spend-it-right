@@ -221,5 +221,49 @@ class InfluencerIntel:
                 "short_share_pct": float(row["short_share_pct"]),
                 "mondrian_group": str(row["mondrian_group"]),
                 "q_hat_applied": round(float(q_vec[i]), 4),
+                "prediction_basis": "history_backed" if int(row["prev_post_count"]) >= 3 else "sparse_history_fallback",
+                "history_dependency_note": (
+                    f"Anchored on {int(row['prev_post_count'])} causal prior posts (shift(1))."
+                    if int(row["prev_post_count"]) >= 3
+                    else "Fewer than 3 prior posts — wide cold-start uncertainty applies."
+                ),
             }
         return out
+
+    def predict_cold_start(self, category_name: str, is_short: int = 1) -> dict[str, Any]:
+        """Deterministic fallback for brand-new creators with 0 prior posts (uses pre-T_today priors)."""
+        priors_path = ROOT / "artifacts" / "creator_grouped_validation_2026.json"
+        global_p = {"q10_log": 8.0, "q50_log": 10.8, "q90_log": 13.5, "med_eng_rate": 0.03}
+        key = f"{category_name}|{'short' if int(is_short) == 1 else 'long'}"
+        chosen = global_p
+        source = "global_pre_t_today_prior"
+        sample_n = 0
+        if priors_path.exists():
+            try:
+                data = json.loads(priors_path.read_text(encoding="utf-8")).get("cold_start_priors_pre_t_today", {})
+                global_p = data.get("global", global_p)
+                cat_p = data.get("by_category_format", {}).get(key)
+                if cat_p:
+                    chosen = cat_p
+                    sample_n = int(cat_p.get("n", 0))
+                    source = f"category_format_prior ({key}, n={sample_n})"
+                else:
+                    chosen = global_p
+            except Exception:
+                pass
+        p_lo = int(round(np.expm1(max(0.0, float(chosen["q10_log"])))))
+        p_mid = int(round(np.expm1(max(0.0, float(chosen["q50_log"])))))
+        p_hi = int(round(np.expm1(max(0.0, float(chosen["q90_log"])))))
+        return {
+            "prediction_basis": "cold_start_fallback",
+            "prior_source": source,
+            "pred_views_lo": p_lo,
+            "pred_views_mid": p_mid,
+            "pred_views_hi": p_hi,
+            "pred_eng_rate": round(float(chosen.get("med_eng_rate", 0.03)), 4),
+            "confidence": "Low",
+            "history_dependency_note": (
+                "No prior creator posts observed — prediction uses pre-T_today category/format priors only "
+                "(expected 5-fold cold-start MAE ≈ 1.81 log1p; treat as rough directional estimate)."
+            ),
+        }

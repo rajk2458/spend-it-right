@@ -21,9 +21,25 @@
       </button>
       <div class="topbar-actions">
         <span class="snapshot-meta" id="snapshot-meta">Snapshot: Nov 2026</span>
-        <button type="button" class="btn-ghost" id="btn-proof-lab">Proof &amp; Model Lab</button>
+        <button type="button" class="btn-ghost btn-demo" id="btn-judge-demo">Judge Demo</button>
+        <button type="button" class="btn-ghost" id="btn-proof-lab">Research Lab</button>
       </div>
     </header>
+
+    <!-- Guided 9-Step Judge Demo Bar (Hidden until activated) -->
+    <div class="demo-bar hidden" id="demo-bar" role="region" aria-label="Guided Judge Demo">
+      <div class="demo-bar-inner">
+        <div class="demo-meta">
+          <span class="demo-step-badge" id="demo-step-badge">Step 1 / 9</span>
+          <span class="demo-step-text" id="demo-step-text">Enter brief: Sunscreen for college students, ₹10 lakh.</span>
+        </div>
+        <div class="demo-bar-actions">
+          <button type="button" class="btn-tiny" id="btn-demo-prev">← Prev</button>
+          <button type="button" class="btn-primary btn-demo-next" id="btn-demo-next">Run Step →</button>
+          <button type="button" class="btn-close btn-demo-exit" id="btn-demo-exit" aria-label="Exit demo">×</button>
+        </div>
+      </div>
+    </div>
 
     <!-- STAGE 1: Calm Goal Entry (Zero Forms, Zero Filters) -->
     <main id="entry-view" class="entry-view">
@@ -139,6 +155,48 @@
         </div>
       </section>
 
+      <!-- Phase 2: 3-Strategy Risk-Aware Comparison Strip -->
+      <section class="strategy-strip-wrap hidden" id="strategy-strip-wrap" aria-label="Compare Conservative, Balanced, and Growth portfolios">
+        <div class="strategy-strip-head">
+          <h3 class="section-title" style="margin:0;font-size:15px">Compare Strategies (Same Budget &amp; Constraints)</h3>
+          <span class="sim-disclaimer" id="strategy-disclaimer">Conservative q10 lowers downside exposure — does not guarantee outcomes.</span>
+        </div>
+        <div class="strategy-strip" id="strategy-strip"></div>
+      </section>
+
+      <!-- Phase 7: Collapsible Campaign Decision Simulator Controls -->
+      <section class="section-block" style="margin-top:12px">
+        <details class="sim-controls-details" id="sim-controls-details">
+          <summary>
+            <span>Decision Simulator Controls</span>
+            <span class="summary-hint" id="sim-active-summary">Min Fit 0.24 · Diversity Auto · 0 custom fees</span>
+          </summary>
+          <div class="sim-controls-grid">
+            <label class="sim-field">
+              <span>Min Brand-Fit <strong class="mono" id="lbl-min-fit">0.24</strong></span>
+              <input type="range" id="sim-min-fit" min="0" max="0.8" step="0.02" value="0.24" />
+            </label>
+            <label class="sim-field">
+              <span>Min Distinct Creators <strong class="mono" id="lbl-min-creators">Auto</strong></span>
+              <input type="range" id="sim-min-creators" min="0" max="15" step="1" value="0" />
+            </label>
+            <label class="sim-field">
+              <span>Risk Strategy</span>
+              <select id="sim-risk-mode" class="sim-select">
+                <option value="conservative">Conservative (0% review)</option>
+                <option value="balanced" selected>Balanced (≤15% review)</option>
+                <option value="growth">Growth (higher upside)</option>
+              </select>
+            </label>
+            <div class="sim-field sim-btns">
+              <button type="button" class="btn-primary btn-sim-run" id="btn-sim-run">Re-optimize</button>
+              <button type="button" class="btn-secondary btn-sim-reset" id="btn-sim-reset">Reset Overrides</button>
+            </div>
+          </div>
+          <p class="sim-hint-note">Tip: Adjust any individual creator’s simulated fee inside their card’s <strong>Inspect evidence</strong> panel to test quote changes live.</p>
+        </details>
+      </section>
+
       <!-- Unified Allocation List (1 unified view, NOT 3 separate agent tabs) -->
       <section class="section-block">
         <div class="section-head">
@@ -147,8 +205,9 @@
             <p class="section-sub">Anonymous IDs only · Bars show calibrated 80% range vs. usual baseline marker</p>
           </div>
           <div class="mode-pills" id="mode-pills">
-            <button type="button" class="mode-pill" data-cmd="Switch to balanced mode">Balanced</button>
             <button type="button" class="mode-pill" data-cmd="Skip risky creators and go conservative">Conservative</button>
+            <button type="button" class="mode-pill" data-cmd="Switch to balanced mode">Balanced</button>
+            <button type="button" class="mode-pill" data-mode="growth">Growth</button>
             <button type="button" class="mode-pill" data-cmd="Prioritize engagement over pure reach">Engagement</button>
           </div>
         </div>
@@ -212,13 +271,21 @@
       <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="proof-title">
         <div class="drawer-head">
           <div>
-            <p class="eyebrow">Honest Evaluation · 4 Mandatory Checks</p>
-            <h2 id="proof-title" class="drawer-title">Proof &amp; Model Lab</h2>
+            <p class="eyebrow">Technical Validation Dashboard · Real Measured Data</p>
+            <h2 id="proof-title" class="drawer-title">Research &amp; Model Lab</h2>
           </div>
-          <button type="button" class="btn-close" id="btn-close-proof" aria-label="Close Proof Lab">×</button>
+          <button type="button" class="btn-close" id="btn-close-proof" aria-label="Close Research Lab">×</button>
+        </div>
+        <div class="research-tabs" id="research-tabs" role="tablist" aria-label="Research dashboard sections">
+          <button type="button" class="rtab active" data-tab="overview">Overview</button>
+          <button type="button" class="rtab" data-tab="unseen">Unseen Creators</button>
+          <button type="button" class="rtab" data-tab="calibration">Calibration &amp; Errors</button>
+          <button type="button" class="rtab" data-tab="ablation">Ablation</button>
+          <button type="button" class="rtab" data-tab="drift">Drift &amp; Comments</button>
+          <button type="button" class="rtab" data-tab="limits">Limits &amp; Repro</button>
         </div>
         <div class="drawer-body" id="proof-body">
-          <p class="loading-text">Loading validation results…</p>
+          <p class="loading-text">Loading research validation results…</p>
         </div>
       </div>
     </div>

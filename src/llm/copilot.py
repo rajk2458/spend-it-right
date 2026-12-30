@@ -17,7 +17,7 @@ from typing import Any
 import httpx
 
 from engine.optimizer import CampaignPlanner, _format_inr, _short_num
-from llm.number_guard import verify_numbers
+from llm.number_guard import VERIFICATION_SCOPE, verify_numbers, verify_reply_safety
 
 LAKH_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:lakh|lac|lacs|lakhs|l)\b", re.IGNORECASE)
 CRORE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:crore|crores|cr)\b", re.IGNORECASE)
@@ -217,18 +217,31 @@ def _build_display_numbers(payload: dict[str, Any]) -> dict[str, str]:
     return out
 
 
-def _llm_polish_message(fallback_msg: str, payload: dict[str, Any], user_message: str) -> tuple[str, dict[str, Any]]:
-    """Optionally polish reply with free LLM, strictly verified by number_guard."""
+def _llm_polish_message(
+    fallback_msg: str,
+    payload: dict[str, Any],
+    user_message: str,
+    allowed_creator_ids: list[str] | set[str] | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Optionally polish reply with free LLM, strictly verified by verify_reply_safety."""
     if not (os.getenv("GEMINI_API_KEY") or os.getenv("GROQ_API_KEY")):
-        return fallback_msg, {"llm_used": False, "number_guard_passed": True, "ungrounded": []}
+        return fallback_msg, {
+            "llm_used": False,
+            "number_guard_passed": True,
+            "ungrounded": [],
+            "unknown_creator_ids": [],
+            "unsupported_claims": [],
+            "verification_scope": VERIFICATION_SCOPE,
+        }
 
     hints = _build_display_numbers(payload)
     guard_payload = {**payload, "display_numbers": hints} if hints else payload
     sys_prompt = (
         "You are a concise, sharp creator-campaign strategist talking to an Indian brand manager. "
-        "Rewrite the reply in 2-3 crisp sentences using ONLY the exact numbers present in the JSON payload. "
+        "Rewrite the reply in 2-3 crisp sentences using ONLY the exact numbers and creator IDs present in the JSON payload. "
         "ALWAYS prefer the pre-formatted Indian strings in display_numbers (e.g., ₹9,95,000, 64.8L, 2.47Cr, ₹153, −6.3L, +₹37.5). "
-        "NEVER write ugly raw numbers like 995000 INR or 209271. Never invent or alter any number. "
+        "NEVER write ugly raw numbers like 995000 INR or 209271. Never invent or alter any number or creator ID. "
+        "Never guarantee outcomes, promise zero risk, or accuse any creator of fraud or bots. "
         "If active_preferences.prefer_tutorial is true, explicitly mention that tutorials/reviews are preferred. "
         "Return JSON: {\"message\": \"...\"}."
     )
@@ -236,11 +249,27 @@ def _llm_polish_message(fallback_msg: str, payload: dict[str, Any], user_message
     res = _call_llm_json(sys_prompt, user_prompt)
     if res and isinstance(res.get("message"), str):
         candidate = res["message"].strip()
-        ok, ungrounded = verify_numbers(candidate, guard_payload)
-        if ok:
-            return candidate, {"llm_used": True, "number_guard_passed": True, "ungrounded": []}
-        return fallback_msg, {"llm_used": True, "number_guard_passed": False, "ungrounded": ungrounded}
-    return fallback_msg, {"llm_used": False, "number_guard_passed": True, "ungrounded": []}
+        report = verify_reply_safety(candidate, guard_payload, allowed_creator_ids=allowed_creator_ids)
+        guard_meta = {
+            "llm_used": True,
+            "number_guard_passed": report["number_guard_passed"],
+            "is_safe": report["is_safe"],
+            "ungrounded": report["ungrounded_numbers"],
+            "unknown_creator_ids": report["unknown_creator_ids"],
+            "unsupported_claims": report["unsupported_claims"],
+            "verification_scope": report["verification_scope"],
+        }
+        if report["is_safe"]:
+            return candidate, guard_meta
+        return fallback_msg, guard_meta
+    return fallback_msg, {
+        "llm_used": False,
+        "number_guard_passed": True,
+        "ungrounded": [],
+        "unknown_creator_ids": [],
+        "unsupported_claims": [],
+        "verification_scope": VERIFICATION_SCOPE,
+    }
 
 
 class SpendItRightCopilot:
@@ -281,7 +310,11 @@ class SpendItRightCopilot:
 
         if action == "ask_why_not" and current_plan:
             cf = self.planner.explain_why_not(current_plan, str(intent.get("target_creator_id", "")))
-            msg, guard = _llm_polish_message(cf["message"], cf, message)
+            allowed_ids = {c["creator_id"] for c in current_plan.get("selected", [])}
+            if cf.get("creator_id"):
+                allowed_ids.add(cf["creator_id"])
+            allowed_ids.update(cf.get("dropped_if_swapped", []))
+            msg, guard = _llm_polish_message(cf["message"], cf, message, allowed_creator_ids=allowed_ids)
             return {
                 "action": "ask_why_not",
                 "assistant_message": msg,
@@ -302,6 +335,9 @@ class SpendItRightCopilot:
                 prefer_tutorial=current_plan["prefer_tutorial"],
                 pinned_creators=current_plan["pinned_creators"],
                 excluded_creators=current_plan["excluded_creators"],
+                min_brand_fit=current_plan.get("min_brand_fit", 0.24),
+                min_creators=current_plan.get("min_creators", 0),
+                fee_overrides=current_plan.get("fee_overrides"),
             )
             diff = self.planner.diff_plans(current_plan, new_plan)
             s = new_plan["summary"]
@@ -315,7 +351,15 @@ class SpendItRightCopilot:
                 f"(dropped {len(diff['dropped'])}, added {len(diff['added'])})."
             )
             prefs = {"risk_mode": new_plan["risk_mode"], "objective": new_plan["objective"], "prefer_tutorial": new_plan["prefer_tutorial"]}
-            msg, guard = _llm_polish_message(fallback, {"summary": s, "diff": diff, "active_preferences": prefs}, message)
+            allowed_ids = (
+                {c["creator_id"] for c in new_plan.get("selected", [])}
+                | {c["creator_id"] for c in current_plan.get("selected", [])}
+                | set(diff.get("added", []))
+                | set(diff.get("dropped", []))
+            )
+            msg, guard = _llm_polish_message(
+                fallback, {"summary": s, "diff": diff, "active_preferences": prefs}, message, allowed_creator_ids=allowed_ids
+            )
             return {
                 "action": "modify_budget",
                 "assistant_message": msg,
@@ -347,6 +391,9 @@ class SpendItRightCopilot:
                 prefer_tutorial=bool(intent.get("prefer_tutorial", current_plan["prefer_tutorial"])),
                 pinned_creators=pinned,
                 excluded_creators=excluded,
+                min_brand_fit=current_plan.get("min_brand_fit", 0.24),
+                min_creators=current_plan.get("min_creators", 0),
+                fee_overrides=current_plan.get("fee_overrides"),
             )
             diff = self.planner.diff_plans(current_plan, new_plan)
             s = new_plan["summary"]
@@ -358,7 +405,17 @@ class SpendItRightCopilot:
                 f"{s['conflicts_count']} disagreement(s) settled."
             )
             prefs = {"risk_mode": new_plan["risk_mode"], "objective": new_plan["objective"], "prefer_tutorial": new_plan["prefer_tutorial"]}
-            msg, guard = _llm_polish_message(fallback, {"summary": s, "diff": diff, "active_preferences": prefs}, message)
+            allowed_ids = (
+                {c["creator_id"] for c in new_plan.get("selected", [])}
+                | {c["creator_id"] for c in current_plan.get("selected", [])}
+                | set(diff.get("added", []))
+                | set(diff.get("dropped", []))
+                | set(pinned)
+                | set(excluded)
+            )
+            msg, guard = _llm_polish_message(
+                fallback, {"summary": s, "diff": diff, "active_preferences": prefs}, message, allowed_creator_ids=allowed_ids
+            )
             return {
                 "action": "override_constraint",
                 "assistant_message": msg,
@@ -378,7 +435,17 @@ class SpendItRightCopilot:
             prefer_tutorial=bool(intent.get("prefer_tutorial", False)),
         )
         prefs = {"risk_mode": new_plan["risk_mode"], "objective": new_plan["objective"], "prefer_tutorial": new_plan["prefer_tutorial"]}
-        msg, guard = _llm_polish_message(new_plan["thesis"], {"summary": new_plan["summary"], "thesis": new_plan["thesis"], "active_preferences": prefs}, message)
+        allowed_ids = (
+            {c["creator_id"] for c in new_plan.get("selected", [])}
+            | {c["creator_id"] for c in new_plan.get("what_was_given_up", [])}
+            | {c["creator_id"] for c in new_plan.get("considered_and_skipped", [])}
+        )
+        msg, guard = _llm_polish_message(
+            new_plan["thesis"],
+            {"summary": new_plan["summary"], "thesis": new_plan["thesis"], "active_preferences": prefs},
+            message,
+            allowed_creator_ids=allowed_ids,
+        )
         return {
             "action": "create_plan",
             "assistant_message": msg,

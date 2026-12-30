@@ -34,7 +34,7 @@ def resolve_creator(
     recommended_format = "Tutorial / Honest Review" if intel.get("is_tutorial_creator") else "Integrated Feature"
     conflict: dict[str, Any] | None = None
     effective_trend_mult = float(trend["trend_multiplier"])
-    risk_weight = {"conservative": 0.45, "balanced": 0.22, "experimental": 0.05}.get(risk_mode, 0.22)
+    risk_weight = {"conservative": 0.45, "balanced": 0.22, "experimental": 0.05, "growth": 0.05}.get(risk_mode, 0.22)
 
     # Hard exclusion: Manager avoid-term match
     if a_status == "Excluded (Avoid Term)":

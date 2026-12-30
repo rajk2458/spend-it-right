@@ -29,8 +29,15 @@ def main() -> None:
     sp26 = json.loads((ART / "split_info_2026.json").read_text(encoding="utf-8"))
     abl26 = json.loads((ART / "ablation_summary_2026.json").read_text(encoding="utf-8"))
     ca26 = json.loads((ART / "comment_audit_2026.json").read_text(encoding="utf-8"))
+    cg26 = json.loads((ART / "creator_grouped_validation_2026.json").read_text(encoding="utf-8"))
+    dr26 = json.loads((ART / "drift_report_2026.json").read_text(encoding="utf-8"))
     ca_ov = ca26["overall"]
     ca_cat = ca26["by_category"]
+    cg_cs = cg26["cold_start_oof_metrics"]
+    cg_warm = cg26["unseen_creator_with_history_metrics"]
+    dr_md = dr26["model_error_drift"]
+    dr_cs = dr26["creator_summary"]
+    dr_flagged = dr_cs["by_severity"].get("High", 0) + dr_cs["by_severity"].get("Medium", 0)
 
     b = v26["check_2_baselines"]
     cal = v26["check_3_calibration"]
@@ -75,16 +82,16 @@ def main() -> None:
     )
 
     abl_rows_html = "".join(
-        f'<tr class="{"hl" if "Brand-Fit" in r["strategy"] else ""}">'
-        f'<td>{"★ " if "Brand-Fit" in r["strategy"] else ""}{r["strategy"]}</td>'
+        f'<tr class="{"hl" if r.get("variant_key") == "full" else ""}">'
+        f'<td>{"★ " if r.get("variant_key") == "full" else ""}{r["strategy"]}</td>'
         f'<td class="num">{r["creators_picked"]}</td>'
-        f'<td class="num">₹{r["spent_inr"]:,}</td>'
+        f'<td class="num">{r["budget_utilization_pct"]:.0f}%</td>'
         f'<td class="num">{r["realized_views"]/1e6:.2f}M</td>'
-        f'<td class="num"><b>₹{r["realized_cpm_inr"]:.0f}</b></td>'
+        f'<td class="num"><b>₹{r["realized_cpm_inr"]:.1f}</b></td>'
         f'<td class="num">{r["core_adj_fit_spend_pct"]:.0f}%</td>'
-        f'<td class="num">{r["needs_review_budget_pct"]:.1f}%</td></tr>'
+        f'<td class="num">{r["needs_review_budget_pct"]:.1f}%</td>'
+        f'<td class="num">{r.get("jaccard_vs_full", 1.0):.2f}</td></tr>'
         for r in abl26["portfolio_capped_ablation"]
-        if r["strategy"] in ("Biggest Creators", "Recent Med-5 / Price", "LightGBM Only", "LGBM + Auditor", "Full Stack (Brand-Fit)")
     )
 
     html = f"""<!DOCTYPE html>
@@ -180,7 +187,7 @@ def main() -> None:
     </div>
     <h1>SPEND IT RIGHT.</h1>
     <p class="hero-sub">
-      From a plain-English launch brief (<b>“Sunscreen for college students, ₹10 lakh”</b>) to a calibrated, audited creator spending plan — trained on <b>31,155 real 2024–2026 Indian YouTube videos &amp; Shorts</b> (all uploads, zero trending-only bias), with format-aware ML, Mondrian 80% calibration, cross-era validation, and zero hallucinated numbers.
+      From a plain-English launch brief (<b>“Sunscreen for college students, ₹10 lakh”</b>) to a calibrated, audited creator spending plan — trained on <b>31,155 real 2024–2026 Indian YouTube videos &amp; Shorts</b> (all uploads, zero trending-only bias), with format-aware ML, Mondrian 80% calibration, 5-fold creator-grouped CV, and 3-layer number/claim verification.
     </p>
   </div>
 
@@ -265,7 +272,7 @@ def main() -> None:
       <rect x="634" y="92" width="114" height="76" fill="#CBD5E1"/><rect x="630" y="88" width="114" height="76" fill="#D1FAE5" stroke="#334155" stroke-width="2"/>
       <text x="687" y="112" font-size="8.4" font-weight="900" text-anchor="middle">NUMBER</text>
       <text x="687" y="124" font-size="8.4" font-weight="900" text-anchor="middle">GUARD</text>
-      <text x="687" y="139" font-size="6.8" font-weight="800" fill="#166534" text-anchor="middle">0 HALLUCINATIONS</text>
+      <text x="687" y="139" font-size="6.4" font-weight="800" fill="#166534" text-anchor="middle">NUM + ID + CLAIMS</text>
       <text x="687" y="152" font-size="6.9" text-anchor="middle">→ Neumorphic SPA</text>
 
       <line x1="120" y1="126" x2="150" y2="126" stroke="#334155" stroke-width="1.9" marker-end="url(#a1)"/>
@@ -286,7 +293,7 @@ def main() -> None:
   <div class="g3">
     <div class="nb-sm bg-cream"><h3>40% · AI-Native UX</h3><p>Single prompt box, Neumorphic Soft UI, live Groq LLM, inline clarify banner, <code>PREFER: TUTORIALS</code> tag, counterfactual modal.</p></div>
     <div class="nb-sm bg-cream"><h3>40% · Prediction &amp; Proof</h3><p>Format-aware LightGBM, Mondrian 80.0% CQR, cross-era proof, ablation, <b>7,110-comment Hinglish audit</b>.</p></div>
-    <div class="nb-sm bg-cream"><h3>20% · Tech Execution</h3><p>FastAPI + Parquet + Docker/Render (24/7 ping), <code>number_guard.py</code>, <b>9/9 automated test suites</b>, zero PII.</p></div>
+    <div class="nb-sm bg-cream"><h3>20% · Tech Execution</h3><p>FastAPI + Parquet + Docker/Render (24/7 ping), <code>number_guard.py</code>, <b>17/17 automated test suites</b>, zero PII.</p></div>
   </div>
     </div>
   <div class="footbar"><span>SPEND IT RIGHT · ANONYMIZED 2024–2026 PUBLIC DATA</span><span>PAGE 01 / 05</span></div>
@@ -368,7 +375,7 @@ def main() -> None:
   </div>
     <div class="nb bg-sky" style="margin-top:2px">
     <h3>Data Hygiene &amp; Reproducibility Verification</h3>
-    <p>All <b>31,155</b> video rows and <b>7,110</b> comment records come exclusively from official <b>YouTube Data API v3</b> endpoints using free daily quota (<b>4,144</b> + <b>2,271</b> units = <b>6,415 / 10,000</b> units total). Every processed Parquet/CSV/JSON artifact is checked automatically by <code>tests/test_core.py</code> (<b>9/9 passing</b>) to guarantee zero forbidden PII columns, zero future-leakage features, and strict anonymization.</p>
+    <p>All <b>31,155</b> video rows and <b>7,110</b> comment records come exclusively from official <b>YouTube Data API v3</b> endpoints using free daily quota (<b>4,144</b> + <b>2,271</b> units = <b>6,415 / 10,000</b> units total). Every processed Parquet/CSV/JSON artifact is checked automatically by <code>tests/test_core.py</code> (<b>17/17 passing</b>) to guarantee zero forbidden PII columns, zero future-leakage features, and strict anonymization.</p>
   </div>
   </div>
   <div class="footbar"><span>SPEND IT RIGHT · 2024–2026 DATA &amp; LEAKAGE AUDIT</span><span>PAGE 02 / 05</span></div>
@@ -463,76 +470,77 @@ def main() -> None:
   <p>Raw quantiles covered <b>{cal['raw_coverage_pct']:.2f}%</b> · Global CQR hit <b>{cal['global_cqr_coverage_pct']:.2f}%</b> · <b>Mondrian CQR hits {cal['mondrian_cqr_coverage_pct']:.1f}% exact</b> — Shorts <code>80.2%</code>, Long-form <code>79.4%</code>.</p>
   <div class="chart-frame"><img src="{img_cal}" alt="2026 Mondrian CQR calibration" /></div>
 
-  <div class="sec-title"><span class="sec-num">11</span> Check 4 &amp; Portfolio-Capped Multi-Agent Ablation (≤15 Creators, ₹10L)</div>
+  <div class="sec-title"><span class="sec-num">11</span> Check 4 &amp; Controlled 6-Way Agent Ablation (≤15 Creators, ₹10L)</div>
   <table>
-    <thead><tr><th>Strategy (Same Unseen 2026 Test Window)</th><th class="num">n</th><th class="num">Spent</th><th class="num">Real Views ↑</th><th class="num">CPM ↓</th><th class="num">Fit %</th><th class="num">Rev %</th></tr></thead>
+    <thead><tr><th>Strategy (Same Unseen 2026 Window)</th><th class="num">n</th><th class="num">Util</th><th class="num">Real Views</th><th class="num">CPM ↓</th><th class="num">Fit %</th><th class="num">Rev %</th><th class="num">Jaccard</th></tr></thead>
     <tbody>{abl_rows_html}</tbody>
   </table>
-  <p><b>Uncapped Check 4:</b> Ensemble <b>22.4M views (CPM ₹44)</b> vs. Med-5/Price <b>18.9M (₹53, +18.5% gain!)</b> vs. Biggest <b>2.1M (₹484)</b>. <b>Flat ₹220 CPM:</b> <b>18.4M (₹54)</b> vs. Biggest <b>6.0M (₹166, 3.06×!)</b>. Duan smearing: <b>{bias['duan_smearing_mean_multiplier']:.2f}×</b> (median res <b>{bias['median_log_residual']:+.3f}</b>).</p>
-  <div class="chart-frame"><img src="{img_abl}" alt="2026 portfolio-capped ablation" /></div>
+  <p><b>Uncapped Check 4:</b> Ensemble <b>22.4M views (₹44)</b> vs. Med-5/Price <b>18.9M (₹53, +18.5%)</b> vs. Biggest <b>2.1M (₹484)</b>. <b>Flat ₹220:</b> <b>18.4M (₹54)</b> vs. <b>6.0M (₹166, 3.06×)</b>. <b>Phase 1 Unseen-Creator 5-Fold CV (0 overlap):</b> Cold-start LGBM MAE <b>{cg_cs['cold_start_lgbm_q50']['mae_log']:.3f}</b> (R² {cg_cs['cold_start_lgbm_q50']['r2_log']:.3f}) → Warm ≥10 posts MAE <b>{cg_warm['warm_history_ge_10_posts']['mae_log']:.3f}</b> (R² <b>{cg_warm['warm_history_ge_10_posts']['r2_log']:.3f}</b>).</p>
+  <div class="chart-frame"><img src="{img_abl}" alt="2026 controlled 6-way ablation" /></div>
     </div>
   <div class="footbar"><span>SPEND IT RIGHT · 2026 EMPIRICAL PROOF &amp; ABLATION</span><span>PAGE 04 / 05</span></div>
 </div>
 
 <!-- ==================== PAGE 5 ==================== -->
 <div class="page">
-  <div class="topbar"><span><span class="lime">■</span> COMMENT AUDIT, MONDRIAN SUBGROUPS, FAILURES &amp; REPRODUCIBILITY</span><span>PAGE 05 / 05</span></div>
+  <div class="topbar"><span><span class="lime">■</span> COMMENT AUDIT, DRIFT, FAILURES &amp; REPRODUCIBILITY</span><span>PAGE 05 / 05</span></div>
   <div class="page-body p5">
 
   <div class="sec-title" style="margin-top:2px"><span class="sec-num">12</span> Comment-Spam Entropy &amp; Hinglish Sentiment (n={ca_ov['total_comments_analyzed']:,} Real Comments)</div>
-  <p style="margin:0 0 4px">Independent 2025–2026 API v3 benchmark (<b>{ca_ov['total_videos_sampled']}</b> videos · <b>{ca_ov['unique_channels_sampled']}</b> channels · <b>{ca26['quota_units_used']:,}</b> quota units; zero usernames/videoIds/raw text). Mix: <b>{ca_ov['lang_mix_pct']['English']}%</b> EN · <b>{ca_ov['lang_mix_pct']['Hinglish']}%</b> Hinglish · <b>{ca_ov['lang_mix_pct']['Hindi']}%</b> HI. <i>Sci &amp; Tech</i>: <b>{ca_cat['Science & Technology']['purchase_intent_pct']}%</b> intent, <b>{ca_cat['Science & Technology']['spam_risk_score']}</b> spam · <i>Howto &amp; Style</i>: <b>{ca_cat['Howto & Style']['purchase_intent_pct']}%</b> intent, <b>{ca_cat['Howto & Style']['skeptic_flag_pct']}%</b> safety scrutiny · <i>Comedy/Music</i>: <b>{ca_cat['Comedy']['spam_risk_score']}/{ca_cat['Music']['spam_risk_score']}</b> spam (32–35% filler).</p>
-  <div class="chart-frame" style="padding:4px;margin:2px 0 4px"><img src="{img_comm}" alt="Purchase intent vs spam-risk and Hindi/Hinglish language mix" style="max-height:46mm;width:auto;display:block;margin:0 auto" /></div>
+  <p style="margin:0 0 4px">Independent 2025–2026 API v3 benchmark (<b>{ca_ov['total_videos_sampled']}</b> videos · <b>{ca_ov['unique_channels_sampled']}</b> channels · zero usernames/videoIds/raw text). Mix: <b>{ca_ov['lang_mix_pct']['English']}%</b> EN · <b>{ca_ov['lang_mix_pct']['Hinglish']}%</b> Hinglish · <b>{ca_ov['lang_mix_pct']['Hindi']}%</b> HI. <i>Sci &amp; Tech</i>: <b>{ca_cat['Science & Technology']['purchase_intent_pct']}%</b> intent, <b>{ca_cat['Science & Technology']['spam_risk_score']}</b> spam · <i>Howto &amp; Style</i>: <b>{ca_cat['Howto & Style']['purchase_intent_pct']}%</b> intent, <b>{ca_cat['Howto & Style']['skeptic_flag_pct']}%</b> scrutiny · <i>Comedy/Music</i>: <b>{ca_cat['Comedy']['spam_risk_score']}/{ca_cat['Music']['spam_risk_score']}</b> spam.</p>
+  <div class="chart-frame" style="padding:4px;margin:2px 0 4px"><img src="{img_comm}" alt="Purchase intent vs spam-risk and Hindi/Hinglish language mix" style="max-height:44mm;width:auto;display:block;margin:0 auto" /></div>
 
-  <div class="sec-title" style="margin-top:4px"><span class="sec-num">13</span> Mondrian CQR Coverage by Format &amp; History Subgroup</div>
-  <table style="margin:2px 0 4px">
+  <div class="sec-title" style="margin-top:3px"><span class="sec-num">13</span> Mondrian CQR Subgroups &amp; Statistical Drift Monitor</div>
+  <table style="margin:2px 0 3px">
     <thead><tr><th>Format × History Subgroup</th><th class="num">Test n</th><th class="num">Mondrian q̂</th><th class="num">Global CQR</th><th class="num">Mondrian CQR</th></tr></thead>
     <tbody>{mon_rows}</tbody>
   </table>
+  <p style="margin:0 0 3px"><b>Drift Monitor (Phase 4, non-accusatory):</b> Cal MAE <b>{dr_md['overall_cal_mae']:.4f}</b> → Test MAE <b>{dr_md['overall_test_mae']:.4f}</b> (Δ <b>{dr_md['overall_delta_mae']:+.4f}</b>, <b>{dr_md['overall_status']}</b>). <b>{dr_flagged}/{dr_cs['total_creators_monitored']}</b> creators flagged High/Medium (Mann-Whitney U, ≥30pp format shift, PSI, KS). Trend Scout did not change top-15 picks on this single-post brief (<code>J=1.00</code>).</p>
 
   <div class="g2" style="gap:9px;margin-bottom:2px">
-    <div class="nb-sm bg-coral" style="padding:7px 9px">
-      <h3 style="margin-bottom:2px">Failure #1 · Music Volatility</h3>
-      <p style="margin:0"><i>Music</i> MAE jumps to <b>1.329</b> (vs 0.644 <i>Sports</i>, 0.665 <i>Gaming</i>) due to label promotion. <code>MdAPE</code> is 60.8% vs 59.6% Format Med-5.</p>
+    <div class="nb-sm bg-coral" style="padding:6px 9px">
+      <h3 style="margin-bottom:2px">Failure #1 · Music &amp; Cold-Start</h3>
+      <p style="margin:0"><i>Music</i> MAE jumps to <b>1.329</b> due to label spikes. Pure cold-start (0 prior posts) gives <b>R² 0.024</b> — reliable forecasts need ≥10 posts.</p>
     </div>
-    <div class="nb-sm bg-coral" style="padding:7px 9px">
-      <h3 style="margin-bottom:2px">Failure #2 · Cumulative Age + Replay Shift</h3>
-      <p style="margin:0">Single-snapshot pulls miss exact 7d views; Mar 2025 Shorts replay counting caused a <b>3.25×</b> jump. Fixed-horizon daily snapshots are next.</p>
+    <div class="nb-sm bg-coral" style="padding:6px 9px">
+      <h3 style="margin-bottom:2px">Failure #2 · Age + Replay Shift</h3>
+      <p style="margin:0">Single-snapshot pulls miss fixed 7d views; Mar 2025 Shorts replay counting shifted median views <b>3.25×</b>. Daily snapshots are next.</p>
     </div>
   </div>
   <div class="nb bg-yellow" style="padding:6px 10px;margin-bottom:2px">
-    <p style="margin:0;"><b>Failure #3 · Simulation, Partial 2026 Check 2B &amp; Unlinked Comments:</b> INR fees are simulated (flat <code>₹220</code> check: <b>3.06×</b> views; capped Med-5/Price: <b>+25%</b> views, ₹25 vs ₹30 CPM). 2026 Check 2B paused at <code>n=20</code> on Groq free tier; comment audit is a <b>category benchmark</b> (not linked to <code>C-XXXX</code> IDs because raw <code>videoId</code>s were discarded for privacy).</p>
+    <p style="margin:0;"><b>Honest Scope &amp; Non-Guarantee:</b> INR fees are simulated (custom fee overrides live in Simulator). Conservative <code>q10</code> lowers downside exposure but <b>does not guarantee outcomes</b>. Higher views ≠ guaranteed ROI. 2026 Check 2B paused at <code>n=20</code>; comments are an unlinked category benchmark (zero PII).</p>
   </div>
 
-  <div class="sec-title" style="margin-top:4px"><span class="sec-num">14</span> Automated Anti-Hallucination Guard (<code>number_guard.py</code>)</div>
-  <div class="svg-box" style="padding:3px;margin:2px 0 4px">
-    <svg viewBox="0 0 740 82" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Arial,sans-serif">
+  <div class="sec-title" style="margin-top:3px"><span class="sec-num">14</span> Number &amp; Claim Safety Guard (<code>number_guard.py</code>)</div>
+  <div class="svg-box" style="padding:3px;margin:2px 0 3px">
+    <svg viewBox="0 0 740 76" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Arial,sans-serif">
       <defs><marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1E293B"/></marker></defs>
-      <rect x="12" y="13" width="136" height="46" fill="#CBD5E1"/><rect x="8" y="9" width="136" height="46" fill="#E0F2FE" stroke="#334155" stroke-width="2"/>
-      <text x="76" y="29" font-size="7.8" font-weight="900" text-anchor="middle">LLM DRAFT REPLY</text><text x="76" y="42" font-size="6.7" text-anchor="middle">Groq + formatted ₹/L hints</text>
-      <line x1="148" y1="32" x2="174" y2="32" stroke="#334155" stroke-width="2" marker-end="url(#ag)"/>
-      <rect x="180" y="13" width="146" height="46" fill="#CBD5E1"/><rect x="176" y="9" width="146" height="46" fill="#FEF3C7" stroke="#334155" stroke-width="2"/>
-      <text x="249" y="29" font-size="7.8" font-weight="900" text-anchor="middle">REGEX EXTRACT</text><text x="249" y="42" font-size="6.6" font-family="ui-monospace,monospace" font-weight="700" text-anchor="middle">₹9,95,000 | 64.8L</text>
-      <line x1="326" y1="32" x2="352" y2="32" stroke="#334155" stroke-width="2" marker-end="url(#ag)"/>
-      <rect x="358" y="13" width="150" height="46" fill="#CBD5E1"/><rect x="354" y="9" width="150" height="46" fill="#FFF" stroke="#334155" stroke-width="2"/>
-      <text x="429" y="29" font-size="7.6" font-weight="900" text-anchor="middle">MATCH SOURCE JSON?</text><text x="429" y="42" font-size="6.6" text-anchor="middle">Exact structural · ≤2.5% tol</text>
-      <line x1="508" y1="22" x2="544" y2="19" stroke="#334155" stroke-width="2" marker-end="url(#ag)"/>
-      <line x1="508" y1="44" x2="544" y2="49" stroke="#334155" stroke-width="2" marker-end="url(#ag)"/>
-      <rect x="550" y="6" width="180" height="25" fill="#D1FAE5" stroke="#334155" stroke-width="1.8"/><text x="640" y="22" font-size="7.3" font-weight="900" text-anchor="middle">✓ PASS → VERIFIED REPLY</text>
-      <rect x="550" y="38" width="180" height="25" fill="#FFE4E6" stroke="#334155" stroke-width="1.8"/><text x="640" y="54" font-size="7.1" font-weight="900" text-anchor="middle" fill="#9F1239">✗ FAIL → DETERMINISTIC SAFE</text>
+      <rect x="12" y="11" width="136" height="44" fill="#CBD5E1"/><rect x="8" y="7" width="136" height="44" fill="#E0F2FE" stroke="#334155" stroke-width="2"/>
+      <text x="76" y="26" font-size="7.8" font-weight="900" text-anchor="middle">LLM DRAFT REPLY</text><text x="76" y="39" font-size="6.5" text-anchor="middle">Groq + formatted ₹/L hints</text>
+      <line x1="148" y1="29" x2="174" y2="29" stroke="#334155" stroke-width="2" marker-end="url(#ag)"/>
+      <rect x="180" y="11" width="146" height="44" fill="#CBD5E1"/><rect x="176" y="7" width="146" height="44" fill="#FEF3C7" stroke="#334155" stroke-width="2"/>
+      <text x="249" y="26" font-size="7.6" font-weight="900" text-anchor="middle">3-LAYER CHECK</text><text x="249" y="39" font-size="6.4" font-family="ui-monospace,monospace" font-weight="700" text-anchor="middle">Numbers · C-XXXX · Claims</text>
+      <line x1="326" y1="29" x2="352" y2="29" stroke="#334155" stroke-width="2" marker-end="url(#ag)"/>
+      <rect x="358" y="11" width="150" height="44" fill="#CBD5E1"/><rect x="354" y="7" width="150" height="44" fill="#FFF" stroke="#334155" stroke-width="2"/>
+      <text x="429" y="26" font-size="7.4" font-weight="900" text-anchor="middle">MATCHES SOURCE JSON?</text><text x="429" y="39" font-size="6.4" text-anchor="middle">No guarantee / fraud overclaims</text>
+      <line x1="508" y1="20" x2="544" y2="17" stroke="#334155" stroke-width="2" marker-end="url(#ag)"/>
+      <line x1="508" y1="40" x2="544" y2="45" stroke="#334155" stroke-width="2" marker-end="url(#ag)"/>
+      <rect x="550" y="5" width="180" height="24" fill="#D1FAE5" stroke="#334155" stroke-width="1.8"/><text x="640" y="20" font-size="7.2" font-weight="900" text-anchor="middle">✓ PASS → VERIFIED REPLY</text>
+      <rect x="550" y="35" width="180" height="24" fill="#FFE4E6" stroke="#334155" stroke-width="1.8"/><text x="640" y="50" font-size="7.0" font-weight="900" text-anchor="middle" fill="#9F1239">✗ FAIL → DETERMINISTIC SAFE</text>
     </svg>
   </div>
 
-  <div class="sec-title" style="margin-top:4px"><span class="sec-num">15</span> Reproducibility &amp; Roadmap (9 / 9 Automated Suites Passing)</div>
-  <div class="nb bg-ink" style="padding:7px 10px;margin-bottom:2px">
-    <p style="margin:0 0 4px"><b style="color:#0F766E">PIPELINE:</b> <code>fetch_youtube_2026.py &amp;&amp; fetch_comments_2026.py &amp;&amp; features_2026.py &amp;&amp; train_2026.py &amp;&amp; run_ablation_2026.py</code></p>
-    <p style="margin:0 0 4px"><b style="color:#0F766E">TEST &amp; RUN:</b> <code>python tests/test_core.py</code> (<b>9/9 passing</b>: leakage, PII, comment audit, Number Guard, conflicts, guardrails, API) &nbsp;|&nbsp; <code>uvicorn api.main:app --port 8000</code></p>
-    <p style="margin:0;color:#334155"><b style="color:#B45309">NEXT:</b> Daily 24h/7d/28d snapshots · IG Reels + multilingual embeddings · closed-loop rate cards &nbsp;|&nbsp; <b style="color:#B45309">LIVE:</b> <code>spend-it-right-dktq.onrender.com</code> (24/7 ping).</p>
+  <div class="sec-title" style="margin-top:3px"><span class="sec-num">15</span> Reproducibility &amp; Status (17 / 17 Automated Test Suites Passing)</div>
+  <div class="nb bg-ink" style="padding:6px 10px;margin-bottom:2px">
+    <p style="margin:0 0 3px"><b style="color:#0F766E">PIPELINE:</b> <code>features_2026.py &amp;&amp; train_2026.py &amp;&amp; eval_creator_grouped_2026.py &amp;&amp; drift_monitor.py &amp;&amp; run_ablation_2026.py</code></p>
+    <p style="margin:0 0 3px"><b style="color:#0F766E">TEST &amp; RUN:</b> <code>python tests/test_core.py</code> (<b>17/17 passing</b>: leakage, cold-start, drift, determinism, guard, APIs) &nbsp;|&nbsp; <code>uvicorn api.main:app</code></p>
+    <p style="margin:0;color:#334155"><b style="color:#B45309">NEW UX:</b> Strategy Strip · Decision Simulator · Explainability Accordions · 6-Tab Research Lab · 9-Step Judge Demo.</p>
   </div>
 
-  <div class="g4" style="margin-top:4px">
-    <div class="nb-sm bg-mint" style="padding:6px 8px"><div class="kpi-lbl">Deliverable 1</div><div style="font-weight:900">✓ GitHub + 9 Tests</div><div class="kpi-sub">Zero PII verified</div></div>
-    <div class="nb-sm bg-mint" style="padding:6px 8px"><div class="kpi-lbl">Deliverable 2</div><div style="font-weight:900">✓ Live 2026 App</div><div class="kpi-sub">Shorts + Groq + Guard</div></div>
-    <div class="nb-sm bg-lime" style="padding:6px 8px"><div class="kpi-lbl">Deliverable 3</div><div style="font-weight:900">✓ 5-Page PDF</div><div class="kpi-sub">7,110-Comment Audit</div></div>
+  <div class="g4" style="margin-top:3px">
+    <div class="nb-sm bg-mint" style="padding:6px 8px"><div class="kpi-lbl">Deliverable 1</div><div style="font-weight:900">✓ 17/17 Tests</div><div class="kpi-sub">Zero PII &amp; leak-checked</div></div>
+    <div class="nb-sm bg-mint" style="padding:6px 8px"><div class="kpi-lbl">Deliverable 2</div><div style="font-weight:900">✓ Simulator + Lab</div><div class="kpi-sub">6 tabs + Judge Demo</div></div>
+    <div class="nb-sm bg-lime" style="padding:6px 8px"><div class="kpi-lbl">Deliverable 3</div><div style="font-weight:900">✓ 5-Page PDF</div><div class="kpi-sub">CV + Drift + 6-Way Abl</div></div>
     <div class="nb-sm bg-yellow" style="padding:6px 8px"><div class="kpi-lbl">Deliverable 4</div><div style="font-weight:900">✓ 1:55 Script</div><div class="kpi-sub">Ready to record</div></div>
   </div>
     </div>

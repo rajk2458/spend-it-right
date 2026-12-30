@@ -1,120 +1,149 @@
-# Spend It Right — AI-Native Creator Campaign Co-Pilot (2026 Edition)
+# Spend It Right — AI-Native Creator Campaign Co-Pilot (2026 Research Edition)
 
 **EnCode (Code to Innovate) · UDGAM '27 (E-Cell IIT Guwahati) × Live2.ai**
 
-Instead of searching databases, setting filters, and guessing, a brand manager states a plain-English goal and budget (e.g., *"We are launching a sunscreen for college students and we have ₹10 lakh."*). **Spend It Right** turns that sentence into a calibrated, audited creator spending plan — trained on **31,155 real 2024–2026 Indian YouTube videos & Shorts** *(everyday non-trending uploads + Shorts ≤180s)*, enriched with an independent **7,110-comment spam-entropy & Hinglish sentiment benchmark**, and validated with **Cross-Era Proof** against the 2017–2018 Kaggle archive.
+Instead of searching databases, setting filters, and guessing, a brand manager states a plain-English goal and budget (e.g., *"Sunscreen for college students, ₹10 lakh."*). **Spend It Right** turns that sentence into a calibrated, audited, risk-adjusted creator spending plan — trained on **31,155 real 2024–2026 Indian YouTube videos & Shorts** *(everyday non-trending uploads + Shorts ≤180s)*, validated across **both strict temporal holdout AND zero-overlap 5-fold creator-grouped CV**, monitored by a **statistical drift engine**, enriched with an independent **7,110-comment spam-entropy & Hinglish sentiment benchmark**, and verified by **17/17 automated test suites**.
 
 **Live App:** https://spend-it-right-dktq.onrender.com/ *(kept awake 24/7 via free UptimeRobot ping · live Groq LLM + deterministic fallback)*
 
 ---
 
-## Architecture (Zero LLM-Invented Numbers)
+## Architecture (Zero LLM-Invented Numbers or Creator IDs)
 
 ```text
-Brand Manager (Plain English Goal + Budget)
+Brand Manager (Plain English Brief / Simulator Controls / Judge Demo)
         │
         ▼
 Intent Parser (Groq openai/gpt-oss-120b + Compound Deterministic Fallback)
-        │   └─ Inline clarify banner for vague briefs · formatted Indian prose
+        │   └─ Inline clarify banner · formatted Indian prose (₹9,95,000, 64.8L, ₹153)
         ▼
-┌─────────────────────────────────────────────────────────────────┐
-│             Three Shorts-Aware Specialist Agents                │
-│  1. Trend Scout       — 4-wk EWMA velocity & saturation         │
-│  2. Influencer Intel  — Trained LightGBM (39 causal features,   │
-│                         Short→Short / Long→Long) + Mondrian CQR │
-│  3. Campaign Auditor  — Same-format MAD z (Shorts vs Shorts)    │
-│                         + IsolationForest + Hinglish Brand Fit  │
-│                         + 7,110-Comment Spam & Sentiment Audit  │
-└──────────────────────────────┬──────────────────────────────────┘
-                               ▼
-          Conflict Resolution Engine (4 explicit policies)
-                               ▼
-     2-Pass Greedy Optimizer (Multi-Short Packs, Review ≤15% Cap)
-                               ▼
-        Grounded Explanation Layer + Regex Number Guardrail
-                               ▼
-       Neumorphic Soft UI SPA (FastAPI + Zero-DB Parquet)
+┌─────────────────────────────────────────────────────────────────────────┐
+│             Three Shorts-Aware Specialist Agents + Drift Monitor        │
+│  1. Trend Scout       — 4-wk EWMA velocity & saturation                 │
+│  2. Influencer Intel  — LightGBM (39 causal features, Short→Short /     │
+│                         Long→Long) + Mondrian CQR + Cold-Start Fallback │
+│  3. Campaign Auditor  — Same-format MAD z + IsolationForest + Hinglish  │
+│                         Brand Fit + 7,110-Comment Category Benchmark    │
+│  4. Drift Monitor     — Mann-Whitney U, format share Δ, PSI & KS tests, │
+│                         Cal→Test model error drift (non-accusatory)     │
+└──────────────────────────────────┬──────────────────────────────────────┘
+                                   ▼
+              Conflict Resolution Engine (4 explicit policies)
+                                   ▼
+   Risk-Aware 2-Pass Optimizer (Conservative / Balanced / Growth + Diversity)
+     └─ compare_strategies() · fee overrides · min brand-fit · Explainability
+                                   ▼
+     Number & Claim Safety Guard (numbers + C-XXXX IDs + overclaim regex)
+                                   ▼
+   Neumorphic Soft UI SPA (Strategy Strip · Decision Simulator · 6-Tab Lab)
 ```
 
-> **Strict Grounding Guarantee:** The language model never predicts views, calculates budgets, or alters metrics. Every LLM-phrased reply passes through `src/llm/number_guard.py`, verifying every number exists in the deterministic model/optimizer payload (using pre-formatted Indian strings such as `₹9,95,000`, `64.8L`, `₹153`).
+> **Verification Scope Disclosure:** `src/llm/number_guard.py` (`verify_reply_safety`) checks numeric tokens (within rounding tolerance), referenced anonymized creator IDs (`C-XXXX`), and regex patterns for unsupported guarantee, fraud-accusation, demographic, and "zero hallucination" claims against structured backend JSON. It does **not** guarantee zero hallucinations across arbitrary open-ended qualitative phrasing.
 
 ---
 
-## Real 2024–2026 Public Data & Zero-PII Privacy
+## Verified Experimental Results (Real Data, Zero Fabrication)
 
-- **Primary Dataset (Live Engine):** **31,155 real public Indian YouTube videos & Shorts** (`2024-01-04` → `2026-12-15`, `241` anonymized creators `C-0001…C-0241`, **`75.6%` Shorts ≤180s / `24.4%` Long-form**), collected via official **YouTube Data API v3** (`src/fetch_youtube_2026.py`, `4,144 / 10,000` free daily units). Pulling full uploads playlists captures **everyday non-trending posts** — fixing trending-only selection bias.
-- **Comment Integrity & Hinglish Sentiment Benchmark:** **7,110 real 2025–2026 Indian public comments** across **259 videos / 220 unique channels** (`src/fetch_comments_2026.py`, `2,271 / 10,000` free daily units). Sampled **independently** across D2C niches (never falsely linked to individual `C-XXXX` IDs because raw `videoId`s were permanently discarded for privacy). Zero usernames, author IDs, video IDs, or raw comment text stored.
-- **Cross-Era Benchmark:** Original `14,858` posts (`690` creators, `2017-11-07` → `2018-06-13`) from Kaggle `datasnaek/youtube-new` preserved in `data/processed/posts_features.parquet`.
-- **Zero-PII Lock:** Raw `channelId`, `channelTitle`, `videoId`, `authorDisplayName`, `authorChannelId`, and `subscriberCount` are dropped immediately in memory and **never written to disk**. URLs, emails, `@handles`, phones, and creator names are scrubbed. Zero creator outreach.
-- **YouTube Regime-Shift Audit:** YouTube began counting Shorts starts/replays as views on `2025-03-31` (observed jump in our archive: median `19,114` → `62,196` views, **3.25×**). Our late-2026 forward split evaluates strictly in the current counting regime.
-- **Simulated Figures:** Creator fees in INR (`creator_pricing_simulated_2026.csv`) are explicitly **SIMULATED** from pre-cutoff median views × seeded CPM (`₹150–₹290` × category multiplier, `0.78×` for Short-heavy creators, `₹10K` floor, uncapped top end) + flat `₹220` CPM sensitivity check.
+### 1. Temporal Holdout (`n = 6,231` unseen future posts ≥ `2026-11-13`)
+| Model (Strictly Causal `shift(1)` Features) | MAE (log1p) ↓ | RMSE ↓ | Spearman ρ ↑ | R² ↑ |
+| :--- | ---: | ---: | ---: | ---: |
+| Global Median | 1.9397 | 2.4046 | — | -0.0085 |
+| Recent Median (5) | 0.9662 | 1.3372 | 0.8089 | 0.6889 |
+| Recent Mean (5) | 0.9433 | 1.2983 | 0.8165 | 0.7068 |
+| Format-Aware Med-5 (Short→Short) | 0.9034 | 1.2577 | 0.8342 | 0.7248 |
+| HistGradientBoosting `q50` | 0.8759 | — | — | — |
+| **LightGBM `q50` (Cal `w=1.0`)** | **0.8694** | **1.1924** | **0.8507** | **0.7526** |
+
+- **Mondrian 80% CQR Calibration:** Raw `76.99%` → Global CQR `80.65%` → **Mondrian CQR: `80.0%` EXACT** (Shorts `80.2%`, Long-form `79.4%`).
+- **₹10L Uncapped Real-Outcome Backtest:** Ensemble **`22.4M` views (`CPM ₹44`)** vs. Med-5/Price `18.9M` (`₹53`, `+18.5%`) vs. Biggest Creators `2.1M` (`₹484`). Flat `₹220` CPM check: **`18.4M` (`₹54`)** vs. Biggest `6.0M` (`₹166`, `3.06×`).
+- **Cross-Era Generalization:** 2017–18 Trending Archive (`14,858` posts, `690` creators): `ρ 0.7701`, `R² 0.6136`, `79.4%` CQR → 2024–26 All Uploads + Shorts (`31,155` posts, `241` creators): **`ρ 0.8507`**, **`R² 0.7526`**, **`80.0%` Mondrian CQR**.
+
+### 2. Phase 1 — Unseen Creator Generalization (5-Fold `GroupKFold`, ZERO Creator Overlap)
+Evaluated across all **31,155 posts / 241 creators** (`0` creator overlap in every fold):
+
+| Regime / Prior History Bucket | Posts | MAE (log1p) ↓ | R² ↑ |
+| :--- | ---: | ---: | ---: |
+| Pure Cold-Start — Global Median (0 history) | 31,155 | 1.8680 | -0.0037 |
+| Pure Cold-Start — Category Median | 31,155 | 1.8133 | 0.0173 |
+| Pure Cold-Start — Metadata-Only LGBM | 31,155 | **1.8051** | **0.0244** |
+| Unseen Creator w/ Causal History — `0` posts | 241 | 1.9509 | 0.0127 |
+| Unseen Creator w/ Causal History — `1–2` posts | 482 | 1.1936 | 0.5816 |
+| Unseen Creator w/ Causal History — `3–9` posts | 1,687 | 0.9530 | 0.7096 |
+| Unseen Creator w/ Causal History — `10–29` posts | 4,789 | 0.8882 | 0.7399 |
+| **Unseen Creator w/ Causal History — `30+` posts** | **23,956** | **0.8560** | **0.7399** |
+| **All Unseen Creators w/ `≥10` Prior Posts** | **28,745** | **0.8614** | **0.7399** |
+
+*Honest finding:* Metadata-only cold-start is genuinely weak (`R² 0.024`). Once an unseen creator has ≥10 prior causal posts, accuracy matches known-creator forecasting (`MAE 0.861` vs `0.869`) — proving the model learns causal creator history rather than memorizing IDs. At runtime, sparse creators automatically receive `prediction_basis` labels and fallback priors (`predict_cold_start()`).
+
+### 3. Phase 2 — Risk-Aware Portfolio Frontier (Same ₹10L Sunscreen Brief & Constraints)
+| Strategy | Util % | Creators | Expected Views | Conservative `q10` | Exp / Cons CPM | Review % | Drift Flags |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Conservative** | 100.0% | 17 | 6.28M | 2.21M | ₹159 / ₹452 | **0.0%** | **0** |
+| **Balanced** | 99.5% | 21 | 7.58M | 2.57M | ₹131 / ₹389 | 1.0% | 2 |
+| **Growth** | 100.0% | 31 | **7.75M** | **2.63M** | **₹129 / ₹380** | 1.0% | 3 |
+
+*Overlap (Jaccard):* `Cons↔Bal 0.65` · `Bal↔Growth 0.58` · `Cons↔Growth 0.37`. Conservative lower-bound uses calibrated 80% Mondrian `q10` — it reduces downside exposure but **does not guarantee outcomes**.
+
+### 4. Phase 3 — Controlled 6-Way Agent Ablation (`≤15` Creators, Same ₹10L Window)
+| Variant | n | Util % | Pred Views | Real Views | Real CPM ↓ | Core/Adj Fit | Review % | Jaccard vs Full |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Full Pipeline** | 15 | 34.0% | 4.43M | 13.42M | **₹25.3** | **100.0%** | **1.0%** | **1.00** |
+| Without Trend Scout | 15 | 34.0% | 4.43M | 13.42M | ₹25.3 | 100.0% | 1.0% | **1.00** |
+| Without Campaign Auditor | 15 | 34.5% | 4.58M | 13.53M | ₹25.5 | 100.0% | 2.5% | 0.88 |
+| Without Brand-Fit | 15 | 37.0% | 5.25M | 15.34M | ₹24.1 | 79.7% | 2.5% | 0.43 |
+| ML Prediction Only | 15 | 28.5% | 4.60M | 15.03M | ₹19.0 | 68.4% | 7.5% | 0.36 |
+| Recent Med-5 Baseline | 15 | 32.0% | 4.61M | 10.74M | ₹29.8 | 95.3% | 6.5% | 0.30 |
+| Biggest Creators (Ref) | 4 | 99.5% | 3.38M | 2.06M | ₹483.6 | 13.6% | 1.0% | 0.00 |
+
+- **Honest disclosures:** (1) On this single-post sunscreen window, removing **Trend Scout** did not change the top-15 picks (`Jaccard 1.00`); velocity matters most for seasonal/rapidly shifting briefs. (2) Removing **Brand-Fit** or **Auditor** lowers raw CPM slightly by picking off-topic (`68–80%` fit) or flagged accounts (`2.5–7.5%` review spend) — higher predicted/realized views do **not** guarantee higher real-world ROI. (3) **Jensen's inequality audit:** median log residual `+0.0935`, Duan smearing `2.307×`, `∑q50 / ∑actual = 0.984`.
+
+### 5. Phase 4 — Statistical Drift Monitor (`drift_report_2026.json`)
+- **Overall Model Error Drift:** `Cal MAE 0.8631 → Test MAE 0.8694` (`Δ +0.0063`, **`Stable`**).
+- **Creator Shifts (Non-Accusatory):** `28 / 234` creators flagged (`6` High, `22` Medium: `12` drop, `11` spike, `4` format shift, `4` stale stats, `1` insufficient history).
+- **Format Regime:** Shorts (`≤180s`) `PSI 0.072` (Low); Mar 31, 2025 replay counting shift observed (`19,114 → 62,196` median views).
+- **Category Error Drift:** `Music` shows highest volatility (MAE `1.33`). Flags highlight statistical shifts — **never** accusations of fraud.
+
+### 6. Independent Comment-Spam Entropy & Hinglish Benchmark (`n = 7,110`)
+Collected across **259 videos / 220 channels** (`2,271` free API units; zero usernames, video IDs, or raw text). Mix: `71.1%` English · `26.0%` Hinglish · `2.9%` Hindi · mean Shannon entropy `0.863` · `1.9%` elevated spam videos. *Sci & Tech*: `3.7` spam / `30.2%` intent / `42.7%` Hinglish. *Howto & Style*: `5.3` spam / `22.9%` intent / `13.4%` safety scrutiny. *Comedy/Music*: `12.5 / 13.5` spam. Strictly an independent category benchmark (not linked to `C-XXXX` IDs).
 
 ---
 
-## Verified Validation Results (Cross-Era + Mondrian 80% CQR + Ablation)
+## Key Features & API Endpoints
 
-### 2024–2026 Unseen Future Posts (`n = 6,231 ≥ 2026-11-13`)
-
-| Check | Result |
-| :--- | :--- |
-| **Check 1 & 2A — Baselines vs. LightGBM** | Global Median `MAE 1.9397` · Recent Med-5 `0.9662` · Recent Mean-5 `0.9433` · **Format-Aware Med-5 (Short→Short)** `0.9034` · HistGBM `0.8759` · **LightGBM `q50` (Cal `w=1.0`): `MAE 0.8694` · `RMSE 1.1924` · `ρ 0.8507` · `R² 0.7526`** (`−10.0%` vs Med-5, `−3.8%` vs Format-Med-5; `Howto & Style` `n=1,125`: `0.963 → 0.905`) |
-| **Check 3 — Mondrian 80% Calibration** | Raw `76.99%` → Global CQR `80.65%` → **Mondrian CQR: `80.0%` EXACT** (Shorts `80.2%`, Long-form `79.4%`, every subgroup `79.0%–83.5%`) |
-| **Check 4 — ₹10L Real-Outcome Backtest** | **Ensemble: `22.4M` views (`CPM ₹44`)** vs. Recent Med-5/Price: `18.9M` (`₹53`, **`+18.5%` gain**) vs. Biggest Creators: `2.1M` (`₹484`). **Flat `₹220` CPM:** **`18.4M` (`₹54`)** vs. Biggest `6.0M` (`₹166`, **`3.06×`**) |
-| **Portfolio-Capped Ablation (≤15 Creators)** | Biggest Creators: `₹484` CPM (`14%` fit) · Med-5/Price: `₹30` (`95%` fit, `6.5%` rev) · LGBM Only: `₹19` (`68%` fit, `7.5%` rev) · **Full Stack Brand-Fit: `₹25` CPM (`13.4M` views, `100%` Core/Adj fit, `1.0%` budget review)** |
-| **Jensen's Inequality Audit** | Median log residual `+0.0935`; Duan smearing multiplier **`2.31×`** (`∑q50 / ∑actual = 0.984`) |
-
-### Cross-Era Generalization Proof
-
-| Era / Dataset | Posts | Creators | Test n | Spearman ρ ↑ | R² ↑ | 80% Coverage |
-| :--- | ---: | ---: | ---: | ---: | ---: | :--- |
-| 2017–2018 Pre-Shorts Trending Archive | 14,858 | 690 | 2,972 | 0.7701 | 0.6136 | 79.4% (Global CQR) |
-| **2024–2026 All-Uploads + Shorts (API v3)** | **31,155** | **241** | **6,231** | **0.8507** | **0.7526** | **80.0% (Mondrian)** |
-
-*(Check 2B zero-shot LLM baseline on `openai/gpt-oss-120b` completed `n=95` on the 2018 slice: LLM MAE `0.5432` vs LightGBM `0.5420`; 2026 slice paused at `n=20` when Groq free daily quota throttled.)*
+- **Decision Explainability (`explainability` object on every pick):** Separates `observed_facts`, `model_predictions` (including `prediction_basis`), `simulated_pricing` (marks custom fee overrides), `brand_fit_evidence`, `risk_indicators` (including drift severity), and `alternatives_rejected`.
+- **Campaign Decision Simulator & Strategy Strip:** Live sliders for min brand-fit & min distinct creators, inline custom creator fee overrides, 1-tap `Conservative / Balanced / Growth` switching, instant before/after diff (`ΔReach`, `Δq10`, `ΔCPM`, `ΔDrift`), and structured JSON report export.
+- **Guided 9-Step Judge Demo Mode:** Interactive stepper from `"Sunscreen for college students, ₹10 lakh"` → evidence → strategy comparison → cut to `₹6L` → diff → `"Why not C-0064?"` → Unseen Creator CV → Limitations & Reproducibility.
+- **Tabbed Technical Validation Dashboard (`Research Lab`):** 6 tabs (`Overview`, `Unseen Creators`, `Calibration & Errors` with interactive SVG residual histogram, `Ablation`, `Drift & Comments`, `Limits & Repro`).
+- **Endpoints (all existing routes preserved):**
+  - Existing: `GET /api/health`, `POST /api/plan`, `POST /api/chat`, `GET /api/trends`, `GET /api/validation`, `GET /api/plots/{filename}`
+  - New: `POST /api/compare-strategies`, `POST /api/simulate`, `GET /api/drift`, `GET /api/research`
 
 ---
 
-## Comment-Spam Entropy & Hinglish Sentiment Audit (`n = 7,110`)
-
-Transparent formula (`40%` promo links/scams + `25%` exact duplicates + `20%` low Shannon token entropy + `15%` generic/emoji filler, scaled `0–100`) + Devanagari Hindi / Romanized Hinglish / English lexicon. **Overall:** `71.1%` English · `26.0%` Hinglish · `2.9%` Hindi · mean Shannon entropy `0.863` · `16.3%` purchase intent · `1.9%` elevated spam videos (`≥35/100`).
-
-| Category | Comments | Spam-Risk ↓ | Purchase Intent ↑ | Skepticism / Safety | Hinglish % |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| **Science & Technology** | 783 | **3.7** *(lowest)* | **30.2%** *(highest)* | 0.5% | **42.7%** |
-| **Howto & Style** *(Skincare/Beauty)* | 885 | 5.3 | **22.9%** | **13.4%** *(highest)* | 16.5% |
-| **Education** | 847 | 7.4 | 21.5% | 4.9% | 20.7% |
-| **People & Blogs** | 891 | 4.6 | 18.1% | 6.9% | 21.4% |
-| **Entertainment** | 834 | 4.3 | 17.4% | 5.8% | 24.9% |
-| **Sports** | 625 | 3.9 | 14.5% | 1.2% | 32.3% |
-| **Gaming** | 721 | 8.4 | 8.5% | 0.6% | 41.6% |
-| **Comedy** | 608 | **12.5** *(32.2% filler)* | 7.7% | 0.2% | 21.9% |
-| **Music** | 761 | **13.5** *(35.1% filler)* | **5.4%** *(lowest)* | 1.3% | 15.1% |
-
-*Key D2C takeaway:* `Howto & Style` combines strong buying intent (`22.9%`) with the highest product-safety scrutiny (`13.4%`: *white cast*, *pimples*, *paid promo*), while `Comedy` and `Music` carry 2×–3× higher spam/filler risk and 3×–5× lower buying intent.
+## Honest Limitations & Roadmap
+- **Simulated Pricing:** Creator fees are modeled from pre-cutoff median views (real quotes require direct negotiation; custom fee override simulator included).
+- **Cold-Start Weakness:** Pure metadata-only prediction yields `R² 0.024`; reliable forecasting requires `≥10` prior posts.
+- **Single-Snapshot View Counts:** Daily fixed-horizon `24h / 7d / 28d` snapshots and Instagram Reels expansion are planned next.
+- **Partial 2026 Check 2B:** Zero-shot LLM baseline ran `n=95` on the 2018 slice and paused at `n=20` on 2026 due to Groq free daily quota limits.
+- **No Demographic Truth:** Public YouTube API exposes zero audience age, gender, or city distributions.
 
 ---
 
-## Worked Live Demo (2026 Sunscreen Campaign)
-- **Turn 1 (`₹10L`):** `₹8,25,000` (`82.5%`) · `19 creators · 32 posts` (`C-0173` 4-Short anchor) · `71.2L` views (`24.4L–3.16Cr`) · **`100%` Core/Adj fit** · **`2.5%` budget Needs Review** · `62%` Verified · `CPM ₹116`.
-- **Turn 2 (`Cut to ₹6,00,000`):** `₹6,00,000` (**`100%`**) · `15 creators · 27 posts` (`−4` dropped) · `55.6L` views · **`CPM ₹116 → ₹108`** · **`100%` fit · `1.7%` review**.
-- **Turn 3 (`Why not C-0064?`):** **`5.9σ` above `People & Blogs (Shorts)` peers** — swap drops `C-0080` (`−1.6L / −2.3%`, CPM `₹116 → ₹118`).
-- **Live UX Polish:** Vague briefs (`help me plan a campaign`) show a persistent inline clarify card; compound commands (`Exclude C-0173 and focus on engagement`, `Prefer tutorials`) update header tags (`PREFER: TUTORIALS`) and active glowing chips.
-
----
-
-## Reproducing & Testing (9 / 9 Automated Suites Passing)
+## Reproducing & Testing (**17 / 17 Automated Test Suites Passing**)
 
 ```bash
 pip install -r requirements.txt
-python src/fetch_youtube_2026.py     # optional (uses YT_API_KEY env var)
-python src/fetch_comments_2026.py    # optional: 7,110-comment spam & Hinglish benchmark
-python src/features_2026.py          # causal shift(1) + Shorts features
-python src/train_2026.py             # LightGBM + HistGBM + Mondrian CQR
-python src/run_ablation_2026.py      # portfolio-capped ablation + bias audit
-python src/build_report_2026.py      # exact 5-page PDF -> report/spend_it_right_report.pdf
-python tests/test_core.py            # 9/9 passing (leakage, PII, comment audit, guard, API)
+python src/features_2026.py              # causal shift(1) + Shorts features
+python src/train_2026.py                 # LightGBM + HistGBM + Mondrian CQR
+python src/eval_creator_grouped_2026.py  # Phase 1: 5-fold zero-overlap creator CV
+python src/agents/drift_monitor.py       # Phase 4: statistical drift + residual bins
+python src/run_ablation_2026.py          # Phase 3: 6-way ablation + Jaccard stability
+python src/build_report_2026.py          # exact 5-page PDF -> report/spend_it_right_report.pdf
+python tests/test_core.py                # 17/17 passing
 uvicorn api.main:app --host 0.0.0.0 --port 8000
 ```
+
+Deploy directly on **Render** using the existing `Dockerfile` — zero new Python dependencies and zero changes to `GROQ_API_KEY` / `YT_API_KEY` env vars.
 
 ### Full Technical Report
 See [`report/spend_it_right_report.pdf`](report/spend_it_right_report.pdf) (strictly 5 pages).

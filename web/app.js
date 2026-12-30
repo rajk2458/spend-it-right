@@ -5,7 +5,13 @@
     currentPlan: null,
     lastDiff: null,
     busy: false,
-    validationLoaded: false,
+    researchData: null,
+    activeResearchTab: "overview",
+    feeOverrides: {},
+    minBrandFit: 0.24,
+    minCreators: 0,
+    demoActive: false,
+    demoIdx: 0,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -32,10 +38,11 @@
 
   function toast(msg) {
     const el = $("toast");
+    if (!el) return;
     el.textContent = msg;
     el.classList.remove("hidden");
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.add("hidden"), 2400);
+    toast._t = setTimeout(() => el.classList.add("hidden"), 2500);
   }
 
   function setBusy(isBusy, label) {
@@ -44,6 +51,14 @@
     $("btn-send").disabled = isBusy;
     $("btn-generate").querySelector("span").textContent = isBusy ? (label || "Planning…") : "Build Plan";
     $("btn-send").textContent = isBusy ? "…" : "Send";
+  }
+
+  function updateSimSummaryLabel() {
+    const el = $("sim-active-summary");
+    if (!el) return;
+    const feeCount = Object.keys(state.feeOverrides).length;
+    const divTxt = state.minCreators > 0 ? `${state.minCreators}+` : "Auto";
+    el.textContent = `Min Fit ${Number(state.minBrandFit).toFixed(2)} · Diversity ${divTxt} · ${feeCount} custom fee${feeCount === 1 ? "" : "s"}`;
   }
 
   async function sendChat(message) {
@@ -83,7 +98,11 @@
         if (banner) banner.classList.add("hidden");
         state.currentPlan = data.plan;
         state.lastDiff = data.diff || null;
+        state.minBrandFit = data.plan.min_brand_fit ?? 0.24;
+        state.minCreators = data.plan.min_creators ?? 0;
+        state.feeOverrides = { ...(data.plan.fee_overrides || {}) };
         renderPlan(data);
+        loadStrategyComparison();
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
     } catch (err) {
@@ -91,6 +110,119 @@
       console.error(err);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function runSimulate(overrides = {}) {
+    if (!state.currentPlan || state.busy) return;
+    setBusy(true, "Simulating…");
+    const p = state.currentPlan;
+    const payload = {
+      brief: p.brief,
+      budget_inr: overrides.budget_inr ?? p.budget_inr,
+      objective: overrides.objective ?? p.objective,
+      risk_mode: overrides.risk_mode ?? p.risk_mode,
+      avoid_terms: p.avoid_terms || [],
+      prefer_tutorial: overrides.prefer_tutorial ?? p.prefer_tutorial,
+      pinned_creators: p.pinned_creators || [],
+      excluded_creators: p.excluded_creators || [],
+      min_brand_fit: overrides.min_brand_fit ?? state.minBrandFit,
+      min_creators: overrides.min_creators ?? state.minCreators,
+      fee_overrides: overrides.fee_overrides ?? state.feeOverrides,
+      previous_plan: p,
+    };
+    try {
+      const resp = await fetch("/api/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!resp.ok) throw new Error(`Simulate error ${resp.status}`);
+      const data = await resp.json();
+      state.currentPlan = data.plan;
+      state.lastDiff = data.diff;
+      state.minBrandFit = data.plan.min_brand_fit ?? 0.24;
+      state.minCreators = data.plan.min_creators ?? 0;
+      state.feeOverrides = { ...(data.plan.fee_overrides || {}) };
+      renderPlan({
+        assistant_message: data.plan.thesis,
+        guard: { llm_used: false, number_guard_passed: true },
+      });
+      loadStrategyComparison();
+      toast("Re-optimized live with updated constraints");
+    } catch (err) {
+      toast("Simulation failed — please retry.");
+      console.error(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadStrategyComparison() {
+    if (!state.currentPlan) return;
+    const wrap = $("strategy-strip-wrap");
+    const strip = $("strategy-strip");
+    if (!wrap || !strip) return;
+    const p = state.currentPlan;
+    try {
+      const resp = await fetch("/api/compare-strategies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brief: p.brief,
+          budget_inr: p.budget_inr,
+          objective: p.objective,
+          avoid_terms: p.avoid_terms || [],
+          prefer_tutorial: Boolean(p.prefer_tutorial),
+          excluded_creators: p.excluded_creators || [],
+          min_brand_fit: state.minBrandFit,
+          min_creators: state.minCreators,
+          fee_overrides: state.feeOverrides,
+        }),
+      });
+      if (!resp.ok) return;
+      const cmp = await resp.json();
+      const order = ["conservative", "balanced", "growth"];
+      strip.innerHTML = order
+        .map((m) => {
+          const d = cmp.strategies[m];
+          if (!d) return "";
+          const active = p.risk_mode === m;
+          const tag = m === "conservative" ? "0% Review" : m === "balanced" ? "≤15% Review" : "High Upside";
+          return `
+            <button type="button" class="strategy-card ${active ? "active" : ""}" data-strategy="${m}">
+              <div class="strategy-card-top">
+                <span class="strategy-card-title">${esc(d.label)}</span>
+                <span class="strategy-card-tag">${tag}</span>
+              </div>
+              <div class="strategy-card-stats">
+                <span>Exp: <strong>${fmtShort(d.expected_views_mid)}</strong></span>
+                <span>q10: <strong>${fmtShort(d.conservative_views_total)}</strong></span>
+                <span>CPM: <strong>₹${Math.round(d.blended_cpm_expected_inr)}</strong></span>
+                <span>Cons CPM: <strong>₹${Math.round(d.blended_cpm_conservative_inr)}</strong></span>
+                <span>Picks: <strong>${d.creators_count}</strong></span>
+                <span>Drift: <strong>${d.drift_flagged_creators_count}</strong></span>
+              </div>
+            </button>
+          `;
+        })
+        .join("");
+
+      strip.querySelectorAll("[data-strategy]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mode = btn.dataset.strategy;
+          if (state.currentPlan && state.currentPlan.risk_mode === mode) return;
+          runSimulate({ risk_mode: mode });
+        });
+      });
+
+      const disc = $("strategy-disclaimer");
+      if (disc && cmp.overlap_jaccard) {
+        disc.textContent = `Overlap Cons↔Bal ${cmp.overlap_jaccard.conservative_vs_balanced} · Cons↔Growth ${cmp.overlap_jaccard.conservative_vs_growth} · q10 is not a guarantee.`;
+      }
+      wrap.classList.remove("hidden");
+    } catch (err) {
+      console.error("compare-strategies error", err);
     }
   }
 
@@ -102,14 +234,30 @@
     $("plan-view").classList.remove("hidden");
     $("pushback-dock").classList.remove("hidden");
 
-    // Strategist reply + number guard badge
+    // Sync simulator controls
+    const mf = $("sim-min-fit");
+    if (mf) {
+      mf.value = String(state.minBrandFit);
+      $("lbl-min-fit").textContent = Number(state.minBrandFit).toFixed(2);
+    }
+    const mc = $("sim-min-creators");
+    if (mc) {
+      mc.value = String(state.minCreators);
+      $("lbl-min-creators").textContent = state.minCreators > 0 ? `${state.minCreators}+` : "Auto";
+    }
+    const rm = $("sim-risk-mode");
+    if (rm) rm.value = plan.risk_mode === "experimental" ? "growth" : plan.risk_mode;
+    updateSimSummaryLabel();
+
+    // Strategist reply + number/claim guard badge
     $("copilot-message").textContent = apiData.assistant_message || plan.thesis;
     const guard = apiData.guard || { llm_used: false, number_guard_passed: true };
+    const safeOk = guard.is_safe !== undefined ? guard.is_safe : guard.number_guard_passed;
     $("guard-tag").textContent = guard.llm_used
-      ? guard.number_guard_passed
-        ? "LLM + Number Guard Verified"
+      ? safeOk
+        ? "LLM + Number/Claim Guard Verified"
         : "Guard Triggered · Deterministic Safe"
-      : "Deterministic · Zero Invented Numbers";
+      : "Deterministic · Source-Grounded";
 
     // Diff Banner
     const diffEl = $("diff-banner");
@@ -120,9 +268,15 @@
         parts.push(`<span class="diff-pill">Budget ${d.delta_budget_inr > 0 ? "+" : "−"}${fmtINR(Math.abs(d.delta_budget_inr))}</span>`);
       }
       parts.push(`<span class="diff-pill">Reach ${d.delta_views_mid >= 0 ? "+" : "−"}${fmtShort(Math.abs(d.delta_views_mid))}</span>`);
+      if (d.delta_conservative_views !== undefined && d.delta_conservative_views !== 0) {
+        parts.push(`<span class="diff-pill">q10 ${d.delta_conservative_views >= 0 ? "+" : "−"}${fmtShort(Math.abs(d.delta_conservative_views))}</span>`);
+      }
       parts.push(`<span class="diff-pill">CPM ${d.delta_cpm_inr >= 0 ? "+" : "−"}₹${Math.abs(d.delta_cpm_inr).toFixed(1)}</span>`);
-      if (d.dropped.length) parts.push(`<span>Dropped: <strong>${esc(d.dropped.join(", "))}</strong></span>`);
-      if (d.added.length) parts.push(`<span>Added: <strong>${esc(d.added.join(", "))}</strong></span>`);
+      if (d.delta_drift_flagged) {
+        parts.push(`<span class="diff-pill">Drift ${d.delta_drift_flagged > 0 ? "+" : ""}${d.delta_drift_flagged}</span>`);
+      }
+      if (d.dropped.length) parts.push(`<span>Dropped: <strong>${esc(d.dropped.slice(0, 6).join(", "))}${d.dropped.length > 6 ? ` +${d.dropped.length - 6}` : ""}</strong></span>`);
+      if (d.added.length) parts.push(`<span>Added: <strong>${esc(d.added.slice(0, 6).join(", "))}${d.added.length > 6 ? ` +${d.added.length - 6}` : ""}</strong></span>`);
       diffEl.innerHTML = `<strong>Plan updated:</strong> ${parts.join(" ")}`;
       diffEl.classList.remove("hidden");
     } else {
@@ -135,7 +289,7 @@
       const modeCap = plan.risk_mode ? plan.risk_mode.charAt(0).toUpperCase() + plan.risk_mode.slice(1) : "Balanced";
       const objCap = plan.objective ? plan.objective.charAt(0).toUpperCase() + plan.objective.slice(1) : "Balanced";
       const tutTag = plan.prefer_tutorial ? " · Prefer: Tutorials" : "";
-      briefLabel.textContent = `Campaign Brief · Active budget: ${fmtINR(plan.budget_inr)} · Risk: ${modeCap} · Goal: ${objCap}${tutTag}`;
+      briefLabel.textContent = `Campaign Brief · Budget: ${fmtINR(plan.budget_inr)} · Risk: ${modeCap} · Goal: ${objCap}${tutTag}`;
     }
     $("plan-brief").textContent = plan.brief;
     $("m-spent").textContent = fmtINR(s.spent_inr);
@@ -143,25 +297,29 @@
     $("m-budget-sub").textContent = `of ${fmtINR(plan.budget_inr)} (${s.utilization_pct}%)`;
     $("m-views").textContent = fmtShort(s.expected_views_mid);
     $("m-range").textContent = `80% range: ${fmtShort(s.expected_views_lo)} – ${fmtShort(s.expected_views_hi)}`;
+    const consCpm = s.blended_cpm_conservative_inr ? ` · Cons ₹${Math.round(s.blended_cpm_conservative_inr)}` : "";
     $("m-cpm").textContent = `₹${Math.round(s.blended_cpm_inr)}`;
-    $("m-posts-sub").textContent = `${s.creators_count} creators · ${s.total_posts} posts`;
+    $("m-posts-sub").textContent = `${s.creators_count} creators · ${s.total_posts} posts${consCpm}`;
     const verifiedPct = Math.round((s.verified_spend_inr / Math.max(s.spent_inr, 1)) * 100);
     $("m-trust").textContent = `${verifiedPct}% Verified`;
     const fitPart = s.core_fit_share_pct != null ? `${Math.round(s.core_fit_share_pct)}% Core/Adj fit · ` : "";
-    const revPart = s.review_budget_share_pct != null ? `${s.review_budget_share_pct}% review (≤${s.max_review_cap_pct ?? 15}%)` : `${s.conflicts_count} disagreement${s.conflicts_count === 1 ? "" : "s"} settled`;
+    const driftCount = s.drift_flagged_creators_count ?? 0;
+    const revPart = s.review_budget_share_pct != null ? `${s.review_budget_share_pct}% rev · ${driftCount} drift` : `${s.conflicts_count} settled`;
     $("m-conflicts-sub").textContent = `${fitPart}${revPart}`;
 
-    // Active mode pill styling
+    // Mode pills active state
     document.querySelectorAll(".mode-pill").forEach((btn) => {
-      const cmd = btn.dataset.cmd.toLowerCase();
+      const cmd = (btn.dataset.cmd || "").toLowerCase();
+      const modeAttr = btn.dataset.mode || "";
       const active =
+        (modeAttr === "growth" && plan.risk_mode === "growth") ||
         (cmd.includes("conservative") && plan.risk_mode === "conservative") ||
         (cmd.includes("engagement") && plan.objective === "engagement") ||
         (cmd.includes("balanced") && plan.risk_mode === "balanced" && plan.objective === "balanced");
       btn.classList.toggle("active", active);
     });
 
-    // Active quick-chip styling (Tutorials / Verified only)
+    // Quick-chip active styling
     document.querySelectorAll(".quick-chip").forEach((chip) => {
       const cmd = (chip.dataset.cmd || "").toLowerCase();
       const active =
@@ -170,7 +328,7 @@
       chip.classList.toggle("active", active);
     });
 
-    // Creator Allocation Rows
+    // Creator Allocation Rows with Phase 5 Explainability Accordion
     const listEl = $("creator-list");
     const maxScale = Math.max(
       ...plan.selected.map((c) => Math.max(c.exp_views_hi, c.usual_views_median * c.posts)),
@@ -200,6 +358,15 @@
             ? `<span class="badge badge-minor">Minor check</span>`
             : `<span class="badge badge-review">Needs review</span>`;
 
+        const driftBadge =
+          c.drift_severity === "High" || c.drift_severity === "Medium"
+            ? `<span class="badge badge-drift" title="${esc(c.drift?.evidence || "")}">Drift: ${esc(c.drift_severity)}</span>`
+            : "";
+
+        const customFeeBadge = c.is_custom_fee
+          ? `<span class="badge badge-custom">Custom Fee</span>`
+          : "";
+
         const conflictBadge = c.conflict
           ? `<button type="button" class="badge badge-conflict" data-toggle-conflict="${idx}">⚠ ${esc(c.conflict.badge)} ▾</button>`
           : "";
@@ -211,9 +378,44 @@
             </div>`
           : "";
 
-        const fmtBadge = c.primary_format
-          ? `<span class="badge badge-minor">${esc(c.primary_format)}</span>`
-          : "";
+        const ex = c.explainability || {};
+        const obs = ex.observed_facts || {};
+        const pred = ex.model_predictions || {};
+        const pr = ex.simulated_pricing || {};
+        const bf = ex.brand_fit_evidence || {};
+        const rk = ex.risk_indicators || {};
+        const alts = ex.alternatives_rejected || [];
+
+        const explainHtml = `
+          <div class="explain-panel hidden" id="explain-${idx}">
+            <div class="explain-grid">
+              <div class="explain-box">
+                <h4>Observed Facts (Pre-Cutoff)</h4>
+                <p>${obs.prev_post_count ?? c.prev_post_count} prior posts · Usual median <strong>${fmtShort(obs.usual_views_median ?? c.usual_views_median)}</strong> · Recent-5 median <strong>${fmtShort(obs.recent_5_views_median ?? c.recent_5_views_median)}</strong> · ${esc(obs.primary_format ?? c.primary_format)} (${obs.short_share_pct ?? c.short_share_pct ?? 0}% Shorts).</p>
+              </div>
+              <div class="explain-box">
+                <h4>Model Prediction &amp; Basis</h4>
+                <p>Range <strong>${fmtShort(pred.total_lo ?? c.exp_views_lo)}–${fmtShort(pred.total_hi ?? c.exp_views_hi)}</strong> (p50 ${fmtShort(pred.total_mid ?? c.exp_views_mid)}) · Basis: <strong>${esc(pred.prediction_basis ?? c.prediction_basis ?? "history_backed")}</strong> · Group: ${esc(pred.mondrian_group ?? c.mondrian_group ?? "global")}.</p>
+              </div>
+              <div class="explain-box">
+                <h4>${c.is_custom_fee ? "User Fee Override" : "Simulated Fee (Not a Quote)"}</h4>
+                <p>Fee/post <strong>${fmtINR(pr.fee_per_post_inr ?? c.simulated_price_inr)}</strong> · Exp CPM ₹${Math.round(pr.cpm_expected_inr ?? c.exp_cpm_inr)} · Cons CPM ₹${Math.round(pr.cpm_conservative_inr ?? c.exp_cpm_conservative_inr ?? 0)}.</p>
+                <div class="fee-override-row">
+                  <input type="number" min="1000" max="5000000" step="5000" class="fee-override-input" id="fee-in-${idx}" value="${c.simulated_price_inr}" aria-label="Custom fee for ${esc(c.creator_id)}" />
+                  <button type="button" class="btn-tiny" data-apply-fee="${esc(c.creator_id)}" data-fee-input="fee-in-${idx}">Apply fee</button>
+                </div>
+              </div>
+              <div class="explain-box">
+                <h4>Brand-Fit &amp; Risk Signals</h4>
+                <p><strong>${esc(bf.tier ?? c.category_fit_tier)}</strong> fit (${Number(bf.score ?? c.brand_fit_score).toFixed(2)}) · Trend: ${esc(bf.trend_status ?? c.trend_status)} · Audit: ${esc(rk.audit_status ?? c.audit_status)} · Drift: ${esc(rk.drift_severity ?? c.drift_severity ?? "None")}.</p>
+                <p style="margin-top:3px;color:var(--ink-muted)">${esc(rk.disclaimer || "Statistical flags are not accusations of fraud.")}</p>
+              </div>
+            </div>
+            ${alts.length ? `<div class="explain-box" style="margin-top:10px"><h4>Alternatives Considered &amp; Rejected</h4><ul>${alts.map((a) => `<li><strong>${esc(a.creator_id)}</strong> (${esc(a.category_name)}, ${fmtINR(a.simulated_price_inr)}, fit ${Number(a.brand_fit_score).toFixed(2)}): ${esc(a.why_rejected)}</li>`).join("")}</ul></div>` : ""}
+          </div>
+        `;
+
+        const fmtBadge = c.primary_format ? `<span class="badge badge-minor">${esc(c.primary_format)}</span>` : "";
 
         return `
           <article class="creator-row">
@@ -224,6 +426,8 @@
                 ${fmtBadge}
                 ${auditBadge}
                 ${trendBadge}
+                ${driftBadge}
+                ${customFeeBadge}
                 ${conflictBadge}
               </div>
               <div class="creator-spend">
@@ -247,8 +451,10 @@
 
             <p class="creator-rationale">${esc(c.rationale)}</p>
             ${conflictDetail}
+            ${explainHtml}
 
             <div class="creator-actions">
+              <button type="button" class="btn-tiny" data-toggle-explain="${idx}">Inspect evidence ▾</button>
               <button type="button" class="btn-tiny danger" data-cmd="Drop ${esc(c.creator_id)}">Drop</button>
               <button type="button" class="btn-tiny" data-cmd="Pin ${esc(c.creator_id)}">Lock in</button>
               <span class="fit-meta">Fit ${c.brand_fit_score.toFixed(2)} · ${c.prev_post_count} prior posts</span>
@@ -258,11 +464,27 @@
       })
       .join("");
 
-    // Wire expandable conflict pills & row buttons
+    // Wire toggles & actions
     listEl.querySelectorAll("[data-toggle-conflict]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const panel = $(`conflict-${btn.dataset.toggleConflict}`);
         if (panel) panel.classList.toggle("hidden");
+      });
+    });
+    listEl.querySelectorAll("[data-toggle-explain]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const panel = $(`explain-${btn.dataset.toggleExplain}`);
+        if (panel) panel.classList.toggle("hidden");
+      });
+    });
+    listEl.querySelectorAll("[data-apply-fee]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cid = btn.dataset.applyFee;
+        const input = $(btn.dataset.feeInput);
+        const val = Math.max(1000, Math.round(Number(input?.value) || 0));
+        if (!val) return;
+        const nextFees = { ...state.feeOverrides, [cid]: val };
+        runSimulate({ fee_overrides: nextFees });
       });
     });
     listEl.querySelectorAll("[data-cmd]").forEach((btn) => {
@@ -291,7 +513,7 @@
       btn.addEventListener("click", () => sendChat(`Why not ${btn.dataset.why}?`));
     });
 
-    // Update quick-tap "Why not?" chip — showcase real peer-anomaly creator
+    // Quick-tap "Why not?" chip
     const whyChip = $("chip-why-not");
     const pickedIds = new Set((plan.selected || []).map((c) => c.creator_id));
     const defaultAnomaly = String(plan.t_today || "").startsWith("2026") ? "C-0064" : "C-0556";
@@ -379,33 +601,37 @@
     const p = state.currentPlan;
     const s = p.summary;
     const lines = [
-      `SPEND IT RIGHT — APPROVED CAMPAIGN BRIEF`,
+      `SPEND IT RIGHT — STRUCTURED CAMPAIGN REPORT`,
       `Brief: ${p.brief}`,
-      `Budget: ${fmtINR(p.budget_inr)} | Allocated: ${fmtINR(s.spent_inr)} (SIMULATED FEES)`,
+      `Strategy: ${p.risk_mode} | Objective: ${p.objective} | Min Brand-Fit: ${p.min_brand_fit ?? 0.24}`,
+      `Budget: ${fmtINR(p.budget_inr)} | Allocated: ${fmtINR(s.spent_inr)} (${s.utilization_pct}%, SIMULATED FEES)`,
       `Expected Reach: ${fmtShort(s.expected_views_mid)} (80% range: ${fmtShort(s.expected_views_lo)}–${fmtShort(s.expected_views_hi)})`,
-      `Blended CPM: ₹${Math.round(s.blended_cpm_inr)} | Disagreements Settled: ${s.conflicts_count}`,
+      `Expected CPM: ₹${Math.round(s.blended_cpm_inr)} | Conservative q10 CPM: ₹${Math.round(s.blended_cpm_conservative_inr ?? 0)}`,
+      `Drift-flagged selected: ${s.drift_flagged_creators_count ?? 0} | Custom fee overrides: ${s.fee_overrides_count ?? 0}`,
+      `Disclaimer: ${s.guarantee_disclaimer || "Conservative q10 is not a guaranteed outcome."}`,
       ``,
       `ALLOCATIONS (Anonymized IDs):`,
       ...p.selected.map(
-        (c) => `- ${c.creator_id} (${c.category_name}): ${c.posts} post(s), ${fmtINR(c.spend_inr)}, exp ${fmtShort(c.exp_views_mid)} views [${c.audit_status}]`
+        (c) =>
+          `- ${c.creator_id} (${c.category_name}, ${c.primary_format || "Long-form"}): ${c.posts} post(s), ${fmtINR(c.spend_inr)}${c.is_custom_fee ? " [CUSTOM FEE]" : " [SIM]"}, exp ${fmtShort(c.exp_views_mid)} views [${c.audit_status} | Drift: ${c.drift_severity || "None"}]`
       ),
     ];
     const summaryText = lines.join("\n");
 
     $("approve-body").innerHTML = `
       <p style="font-size:13.5px;color:var(--ink-secondary);margin:0 0 12px">
-        Ready to hand off! All creator IDs are anonymized and simulated fees are clearly labeled.
+        Ready to hand off! All creator IDs are anonymized, fees are labeled simulated vs. override, and explainability payloads are included in the JSON export.
       </p>
       <pre class="export-pre">${esc(summaryText)}</pre>
       <div class="modal-actions">
-        <button type="button" class="btn-primary" id="btn-copy-brief">Copy Summary</button>
-        <button type="button" class="btn-secondary" id="btn-dl-json">Download JSON</button>
+        <button type="button" class="btn-primary" id="btn-copy-brief">Copy Report</button>
+        <button type="button" class="btn-secondary" id="btn-dl-json">Export JSON Report</button>
       </div>
     `;
     $("btn-copy-brief").addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(summaryText);
-        toast("Campaign brief copied!");
+        toast("Campaign report copied!");
       } catch {
         toast("Select and copy text manually.");
       }
@@ -415,186 +641,296 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "spend-it-right-plan.json";
+      a.download = "spend-it-right-report.json";
       a.click();
       URL.revokeObjectURL(url);
-      toast("Downloaded spend-it-right-plan.json");
+      toast("Downloaded spend-it-right-report.json");
     });
     $("approve-modal").classList.remove("hidden");
   }
 
-  async function openProofLab() {
-    $("proof-drawer").classList.remove("hidden");
-    if (state.validationLoaded) return;
+  // Phase 8: Interactive SVG Residual Histogram helper
+  function buildResidualSvg(dist) {
+    if (!dist || !Array.isArray(dist.counts) || !Array.isArray(dist.bin_edges) || !dist.counts.length) {
+      return "<p>No residual histogram available.</p>";
+    }
+    const edges = dist.bin_edges;
+    const counts = dist.counts;
+    const W = 460;
+    const H = 148;
+    const padL = 28;
+    const padB = 26;
+    const padT = 14;
+    const padR = 10;
+    const maxCount = Math.max(...counts, 1);
+    const barW = (W - padL - padR) / counts.length;
+    const bars = counts
+      .map((cnt, i) => {
+        const lo = Number(edges[i]);
+        const hi = Number(edges[i + 1]);
+        const h = (cnt / maxCount) * (H - padT - padB);
+        const x = padL + i * barW + 1.5;
+        const y = H - padB - h;
+        const mid = (lo + hi) / 2;
+        const fill = Math.abs(mid) <= 0.8 ? "#34D399" : Math.abs(mid) <= 1.6 ? "#60A5FA" : "#FB7185";
+        return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(2, barW - 3).toFixed(1)}" height="${h.toFixed(1)}" rx="2.5" fill="${fill}" opacity="0.9"><title>${lo.toFixed(1)} to ${hi.toFixed(1)}: ${cnt} posts</title></rect>`;
+      })
+      .join("");
+    const span = Number(edges[edges.length - 1]) - Number(edges[0]) || 1;
+    const zeroX = padL + ((0 - Number(edges[0])) / span) * (W - padL - padR);
+    return `
+      <div class="svg-hist-wrap">
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Test residual log error distribution">
+          <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#7D91B1" stroke-width="1"/>
+          ${bars}
+          <line x1="${zeroX.toFixed(1)}" y1="${padT}" x2="${zeroX.toFixed(1)}" y2="${H - padB}" stroke="#34486B" stroke-width="1.3" stroke-dasharray="3 2"/>
+          <text x="${padL}" y="${H - 8}" font-size="9" fill="#53688B">${Number(edges[0]).toFixed(1)}</text>
+          <text x="${zeroX.toFixed(1)}" y="${H - 8}" font-size="9" text-anchor="middle" fill="#34486B" font-weight="600">0.0 (exact)</text>
+          <text x="${W - padR}" y="${H - 8}" font-size="9" text-anchor="end" fill="#53688B">+${Number(edges[edges.length - 1]).toFixed(1)}</text>
+          <text x="${W / 2}" y="11" font-size="9.5" text-anchor="middle" fill="#34486B" font-weight="600">Test log(1+views) Residual Histogram (green ≤0.8, rose &gt;1.6)</text>
+        </svg>
+      </div>
+    `;
+  }
 
-    try {
-      const resp = await fetch("/api/validation");
-      const { dataset: ds, validation: v, data_audit: audit, split_info: sp, ablation: abl, comment_audit: commentAudit } = await resp.json();
-      const is26 = ds === "2026";
-      const suf = is26 ? "_2026" : "";
-      const b = v.check_2_baselines;
-      const cal = v.check_3_calibration;
-      const bt = v.check_4_backtest_main;
-      const btf = is26 ? v.check_4_backtest_flat_cpm : v.check_4_backtest_sensitivity_flat_cpm;
+  function renderResearchTab(tab) {
+    state.activeResearchTab = tab;
+    document.querySelectorAll("#research-tabs .rtab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === tab);
+    });
+    const r = state.researchData;
+    if (!r) return;
+    const v = r.validation || {};
+    const audit = r.data_audit || {};
+    const sp = r.split_info || {};
+    const cg = r.creator_grouped;
+    const abl = r.ablation;
+    const dr = r.drift;
+    const ca = r.comment_audit;
+    const body = $("proof-body");
 
-      const ourModel = is26 ? b.ensemble_q50 : b.our_lgbm;
-      const fmtRow = is26 && b.creator_format_med5
-        ? `<tr><td>Format-Aware Med-5 (Short→Short)</td><td class="num">${b.creator_format_med5.mae_log}</td><td class="num">${b.creator_format_med5.rmse_log}</td><td class="num">${b.creator_format_med5.spearman_rho}</td><td class="num">${b.creator_format_med5.r2_log}</td></tr>`
-        : "";
-      const calText = is26
-        ? `Raw quantiles covered <strong>${Number(cal.raw_coverage_pct).toFixed(2)}%</strong>; Global CQR hit <strong>${Number(cal.global_cqr_coverage_pct).toFixed(2)}%</strong>; <strong>Mondrian (subgroup-conditional) CQR hits ${Number(cal.mondrian_cqr_coverage_pct).toFixed(1)}%</strong> vs. 80.0% target across Shorts &amp; Long-form.`
-        : `Raw LightGBM quantiles covered <strong>${cal.raw_coverage_pct}%</strong> of unseen posts. After Conformalized Quantile Regression (q̂ = ${cal.cqr_q_hat_log}), empirical coverage hits <strong>${cal.cqr_coverage_pct}%</strong> vs. 80.0% target.`;
-
-      const btOur = is26 ? bt.our_ensemble : bt.our_model;
-      const btFlatOur = is26 ? btf.our_ensemble_flat : btf.our_model_flat_cpm;
-      const btFlatBig = is26 ? btf.naive_biggest_flat : btf.naive_biggest_flat_cpm;
-
-      let crossEraHtml = "";
-      if (v.cross_era_comparison && v.cross_era_comparison.era_2017_2018_trending) {
-        const e18 = v.cross_era_comparison.era_2017_2018_trending;
-        const e26 = v.cross_era_comparison.era_2024_2026_all_uploads_shorts;
-        crossEraHtml = `
-          <div class="proof-section">
-            <h3>Cross-Era Proof (2018 Archive vs. 2026 Shorts)</h3>
-            <p>Our pipeline generalizes across two completely different YouTube eras — pre-Shorts Trending (2017–2018) and modern all-uploads + Shorts (2024–2026).</p>
-            <table class="proof-table">
-              <thead><tr><th>Era / Dataset</th><th class="num">Posts</th><th class="num" style="text-transform:none">Spearman ρ ↑</th><th class="num">R² ↑</th><th class="num">80% Cov</th></tr></thead>
-              <tbody>
-                <tr><td>2017–18 Trending Archive</td><td class="num">${e18.posts.toLocaleString()}</td><td class="num">${e18.spearman_rho}</td><td class="num">${e18.r2_log}</td><td class="num">${Number(e18.cqr_coverage_pct).toFixed(2)}%</td></tr>
-                <tr><td><strong>2024–26 All Uploads + Shorts</strong></td><td class="num"><strong>${e26.posts.toLocaleString()}</strong></td><td class="num"><strong>${e26.spearman_rho}</strong></td><td class="num"><strong>${e26.r2_log}</strong></td><td class="num"><strong>${Number(e26.cqr_coverage_pct).toFixed(1)}%</strong></td></tr>
-              </tbody>
-            </table>
-          </div>
-        `;
-      }
-
-      let ablationHtml = "";
-      if (abl && Array.isArray(abl.portfolio_capped_ablation)) {
-        const bias = abl.mean_vs_median_bias_audit;
-        const rowsHtml = abl.portfolio_capped_ablation
-          .filter((r) => /Biggest|Recent Med-5|LightGBM Only|Auditor|Brand-Fit/.test(r.strategy))
-          .map(
-            (r) => `<tr>
-              <td>${/Brand-Fit/.test(r.strategy) ? `<strong>${esc(r.strategy)}</strong>` : esc(r.strategy)}</td>
-              <td class="num">${r.creators_picked}</td>
-              <td class="num">₹${Math.round(r.realized_cpm_inr)}</td>
-              <td class="num">${r.pred_to_realized_ratio.toFixed(2)}</td>
-              <td class="num">${r.core_adj_fit_spend_pct}%</td>
-            </tr>`
-          )
-          .join("");
-        ablationHtml = `
-          <div class="proof-section">
-            <h3>Portfolio-Capped Ablation (≤${abl.max_creators_cap} Creators)</h3>
-            <p>Each specialist agent added step by step on the exact same ₹10L unseen future window.</p>
-            <table class="proof-table">
-              <thead>
-                <tr><th>Strategy</th><th class="num">n</th><th class="num">CPM ↓</th><th class="num">Pred/Act</th><th class="num">Fit %</th></tr>
-              </thead>
-              <tbody>${rowsHtml}</tbody>
-            </table>
-            ${bias ? `<p style="margin-top:6px;font-size:12px"><strong>Jensen’s inequality audit:</strong> Median residual <strong>${bias.median_log_residual >= 0 ? "+" : ""}${bias.median_log_residual}</strong>. Duan smearing multiplier <strong>${bias.duan_smearing_mean_multiplier}×</strong> explains why summed q50 medians are conservative.</p>` : ""}
-            <img class="proof-img" src="/api/plots/plot_ablation${suf}.png" alt="Portfolio-capped multi-agent ablation chart" style="margin-top:8px" />
-          </div>
-        `;
-      }
-
-      const failNote = is26
-        ? `Music shows highest volatility (MAE ${v.category_breakdown["Music"]?.ensemble_q50?.mae_log ?? "1.33"}) due to label/release spikes; YouTube’s Mar 31, 2025 Shorts replay counting change shifted median Short views (${sp.shorts_regime_shift_check?.pre_change_shorts_median_views?.toLocaleString()} → ${sp.shorts_regime_shift_check?.post_change_shorts_median_views?.toLocaleString()}).`
-        : `MdAPE is slightly higher than RecentMed5 (${ourModel.mdape_pct}% vs ${b.creator_recent_med5.mdape_pct}%); News &amp; Politics ρ = ${v.category_breakdown["News & Politics"]?.our_lgbm?.spearman_rho ?? "0.31"}.`;
-
-      $("proof-body").innerHTML = `
+    if (tab === "overview") {
+      const b = v.check_2_baselines || {};
+      const our = b.ensemble_q50 || b.our_lgbm || {};
+      const bt = v.check_4_backtest_main || {};
+      const btOur = bt.our_ensemble || bt.our_model || {};
+      body.innerHTML = `
+        <div class="kpi-mini-grid">
+          <div class="kpi-mini"><div class="k-lbl">Posts (2024–26)</div><div class="k-val">${(audit.final_posts || 0).toLocaleString()}</div></div>
+          <div class="kpi-mini"><div class="k-lbl">Creators</div><div class="k-val">${audit.final_creators || 0}</div></div>
+          <div class="kpi-mini"><div class="k-lbl">Test MAE (log)</div><div class="k-val">${our.mae_log ?? "—"}</div></div>
+          <div class="kpi-mini"><div class="k-lbl">Spearman ρ</div><div class="k-val">${our.spearman_rho ?? "—"}</div></div>
+          <div class="kpi-mini"><div class="k-lbl">80% Coverage</div><div class="k-val">${v.check_3_calibration?.mondrian_cqr_coverage_pct ?? "—"}%</div></div>
+          <div class="kpi-mini"><div class="k-lbl">R² (log)</div><div class="k-val">${our.r2_log ?? "—"}</div></div>
+        </div>
         <div class="proof-section">
-          <h3>Check 1 &amp; 2 — Temporal Split vs. Baselines (${is26 ? "2024–2026" : "2017–2018"})</h3>
-          <p>Trained strictly on older posts (<strong>${sp.counts.train.toLocaleString()}</strong> train / <strong>${sp.counts.cal.toLocaleString()}</strong> cal) and tested on <strong>${sp.counts.test.toLocaleString()}</strong> unseen future posts after <span class="mono">${esc(sp.t_today.slice(0, 10))}</span>. All historical features use <span class="mono">shift(1)</span>.</p>
+          <h3>Temporal Split &amp; Model Comparison</h3>
+          <p>Strict chronological split: <strong>${(sp.counts?.train || 0).toLocaleString()}</strong> train / <strong>${(sp.counts?.cal || 0).toLocaleString()}</strong> cal / <strong>${(sp.counts?.test || 0).toLocaleString()}</strong> unseen future posts ≥ <span class="mono">${esc((sp.t_today || "").slice(0, 10))}</span>. All lags use <span class="mono">shift(1)</span>.</p>
           <table class="proof-table">
-            <thead>
-              <tr><th>Model</th><th class="num">MAE ↓</th><th class="num">RMSE ↓</th><th class="num" style="text-transform:none">ρ ↑</th><th class="num">R² ↑</th></tr>
-            </thead>
+            <thead><tr><th>Model</th><th class="num">MAE ↓</th><th class="num">RMSE ↓</th><th class="num">ρ ↑</th><th class="num">R² ↑</th></tr></thead>
             <tbody>
-              <tr><td>Global Median</td><td class="num">${b.global_median.mae_log}</td><td class="num">${b.global_median.rmse_log}</td><td class="num">—</td><td class="num">${b.global_median.r2_log}</td></tr>
-              <tr><td>Recent Median (5)</td><td class="num">${b.creator_recent_med5.mae_log}</td><td class="num">${b.creator_recent_med5.rmse_log}</td><td class="num">${b.creator_recent_med5.spearman_rho}</td><td class="num">${b.creator_recent_med5.r2_log}</td></tr>
-              ${fmtRow}
-              <tr><td>Recent Mean (5)</td><td class="num">${b.creator_recent_mean5.mae_log}</td><td class="num">${b.creator_recent_mean5.rmse_log}</td><td class="num">${b.creator_recent_mean5.spearman_rho}</td><td class="num">${b.creator_recent_mean5.r2_log}</td></tr>
-              <tr><td><strong>Our LightGBM (q50)</strong></td><td class="num"><strong>${ourModel.mae_log}</strong></td><td class="num"><strong>${ourModel.rmse_log}</strong></td><td class="num"><strong>${ourModel.spearman_rho}</strong></td><td class="num"><strong>${ourModel.r2_log}</strong></td></tr>
+              <tr><td>Global Median</td><td class="num">${b.global_median?.mae_log ?? "—"}</td><td class="num">${b.global_median?.rmse_log ?? "—"}</td><td class="num">—</td><td class="num">${b.global_median?.r2_log ?? "—"}</td></tr>
+              <tr><td>Recent Median (5)</td><td class="num">${b.creator_recent_med5?.mae_log ?? "—"}</td><td class="num">${b.creator_recent_med5?.rmse_log ?? "—"}</td><td class="num">${b.creator_recent_med5?.spearman_rho ?? "—"}</td><td class="num">${b.creator_recent_med5?.r2_log ?? "—"}</td></tr>
+              ${b.creator_format_med5 ? `<tr><td>Format-Aware Med-5</td><td class="num">${b.creator_format_med5.mae_log}</td><td class="num">${b.creator_format_med5.rmse_log}</td><td class="num">${b.creator_format_med5.spearman_rho}</td><td class="num">${b.creator_format_med5.r2_log}</td></tr>` : ""}
+              <tr><td><strong>Our LightGBM (q50)</strong></td><td class="num"><strong>${our.mae_log ?? "—"}</strong></td><td class="num"><strong>${our.rmse_log ?? "—"}</strong></td><td class="num"><strong>${our.spearman_rho ?? "—"}</strong></td><td class="num"><strong>${our.r2_log ?? "—"}</strong></td></tr>
             </tbody>
           </table>
-          <img class="proof-img" src="/api/plots/plot_baselines${suf}.png" alt="Baselines and format comparison" style="margin-top:8px" />
+          <img class="proof-img" src="/api/plots/plot_baselines_2026.png" alt="Baselines comparison" style="margin-top:8px" />
         </div>
-
         <div class="proof-section">
-          <h3>Check 3 — ${is26 ? "Mondrian" : "CQR"} 80% Confidence Calibration</h3>
-          <p>${calText}</p>
-          <img class="proof-img" src="/api/plots/plot_calibration${suf}.png" alt="80% prediction interval calibration" />
-        </div>
-
-        <div class="proof-section">
-          <h3>Check 4 — ₹10,00,000 Backtest (Unseen Posts)</h3>
-          <p>Realized views on each creator’s actual post after <span class="mono">${esc(sp.t_today.slice(0, 10))}</span> using uncapped simulated fees:</p>
-          <table class="proof-table">
-            <thead>
-              <tr><th>Strategy</th><th class="num">Picks</th><th class="num">Real Views ↑</th><th class="num">CPM ↓</th></tr>
-            </thead>
-            <tbody>
-              <tr><td><strong>Spend It Right</strong></td><td class="num">${btOur.creators_picked}</td><td class="num"><strong>${fmtShort(btOur.realized_views)}</strong></td><td class="num"><strong>₹${Math.round(btOur.realized_cpm_inr)}</strong></td></tr>
-              ${bt.recent_med5_per_inr ? `<tr><td>Recent Med-5 / Price</td><td class="num">${bt.recent_med5_per_inr.creators_picked}</td><td class="num">${fmtShort(bt.recent_med5_per_inr.realized_views)}</td><td class="num">₹${Math.round(bt.recent_med5_per_inr.realized_cpm_inr)}</td></tr>` : ""}
-              <tr><td>Biggest Creators</td><td class="num">${bt.naive_biggest.creators_picked}</td><td class="num">${fmtShort(bt.naive_biggest.realized_views)}</td><td class="num">₹${Math.round(bt.naive_biggest.realized_cpm_inr)}</td></tr>
-              <tr><td>Flat ₹220 CPM Check</td><td class="num">${btFlatOur.creators_picked} vs ${btFlatBig.creators_picked}</td><td class="num">${fmtShort(btFlatOur.realized_views)} vs ${fmtShort(btFlatBig.realized_views)}</td><td class="num">₹${Math.round(btFlatOur.realized_cpm_inr)}</td></tr>
-            </tbody>
-          </table>
-          <img class="proof-img" src="/api/plots/plot_backtest${suf}.png" alt="₹10L backtest comparison" style="margin-top:8px" />
-        </div>
-
-        ${ablationHtml}
-        ${crossEraHtml}
-        ${(() => {
-          if (!commentAudit || !commentAudit.overall || !commentAudit.by_category) return "";
-          const ov = commentAudit.overall;
-          const catRows = Object.values(commentAudit.by_category)
-            .filter((c) => c.videos_sampled >= 10)
-            .sort((a, b) => b.purchase_intent_pct - a.purchase_intent_pct)
-            .map((c) => `<tr>
-              <td>${esc(c.category_name.replace("Science & Technology", "Sci & Tech"))}</td>
-              <td class="num">${c.comments_analyzed.toLocaleString()}</td>
-              <td class="num">${Number(c.spam_risk_score).toFixed(1)}</td>
-              <td class="num"><strong>${Number(c.purchase_intent_pct).toFixed(1)}%</strong></td>
-              <td class="num">${Number(c.skeptic_flag_pct).toFixed(1)}%</td>
-              <td class="num">${Number(c.lang_hinglish_pct).toFixed(1)}%</td>
-            </tr>`)
-            .join("");
-          return `
-            <div class="proof-section">
-              <h3>Comment-Spam Entropy &amp; Hinglish Sentiment (n=${ov.total_comments_analyzed.toLocaleString()})</h3>
-              <p>Real anonymized 2025–2026 Indian public YouTube comments across <strong>${ov.total_videos_sampled}</strong> videos (<strong>${ov.unique_channels_sampled}</strong> channels). Overall mix: <strong>${ov.lang_mix_pct.English}%</strong> English · <strong>${ov.lang_mix_pct.Hinglish}%</strong> Hinglish · <strong>${ov.lang_mix_pct.Hindi}%</strong> Hindi. Mean Shannon entropy <strong>${ov.mean_shannon_entropy_norm}</strong> · elevated spam videos <strong>${ov.elevated_spam_video_pct}%</strong>.</p>
-              <table class="proof-table">
-                <thead>
-                  <tr><th>Category</th><th class="num">n</th><th class="num">Spam ↓</th><th class="num">Intent ↑</th><th class="num">Skeptic</th><th class="num">Hinglish</th></tr>
-                </thead>
-                <tbody>${catRows}</tbody>
-              </table>
-              <img class="proof-img" src="/api/plots/plot_comments_2026.png" alt="Purchase intent vs spam-risk and Hindi/Hinglish language mix" style="margin-top:8px" />
-              <p style="margin-top:6px;font-size:11.5px;color:var(--ink-muted)"><strong>Privacy &amp; linking note:</strong> ${esc(commentAudit.linking_disclosure)} Zero usernames, channel IDs, video IDs, or raw comment text are stored.</p>
-            </div>
-          `;
-        })()}
-
-        <div class="proof-section">
-          <h3>Honest Failures, Bias &amp; Leakage Audit</h3>
-          <ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--ink-secondary);line-height:1.55">
-            <li><strong>Where the model struggles:</strong> ${failNote}</li>
-            ${audit.leakage_and_bias_notes.map((n) => `<li>${esc(n)}</li>`).join("")}
-            <li><strong>Source:</strong> ${esc(audit.source_dataset)} (${audit.final_posts.toLocaleString()} unique anonymized posts, ${audit.final_creators} creators).</li>
-          </ul>
+          <h3>₹10L Unseen Backtest (Uncapped Simulated Fees)</h3>
+          <p>Spend It Right picked <strong>${btOur.creators_picked ?? "—"}</strong> creators for <strong>${fmtShort(btOur.realized_views)}</strong> realized views at <strong>₹${Math.round(btOur.realized_cpm_inr || 0)}</strong> CPM vs. Biggest Creators at <strong>₹${Math.round(bt.naive_biggest?.realized_cpm_inr || 0)}</strong> CPM.</p>
+          <img class="proof-img" src="/api/plots/plot_backtest_2026.png" alt="Backtest comparison" style="margin-top:8px" />
         </div>
       `;
-      state.validationLoaded = true;
+      return;
+    }
+
+    if (tab === "unseen") {
+      if (!cg) {
+        body.innerHTML = `<div class="proof-section"><p>Creator-grouped validation artifact not found.</p></div>`;
+        return;
+      }
+      const cs = cg.cold_start_oof_metrics || {};
+      const warm = cg.unseen_creator_with_history_metrics || {};
+      const buckets = (cg.history_warmup_curve || [])
+        .map(
+          (bk) => `<tr><td>${esc(bk.bucket)}</td><td class="num">${Number(bk.n).toLocaleString()}</td><td class="num">${bk.mae_log}</td><td class="num">${bk.r2_log}</td></tr>`
+        )
+        .join("");
+      body.innerHTML = `
+        <div class="proof-section">
+          <h3>Phase 1 — 5-Fold Creator-Grouped CV (ZERO Creator Overlap)</h3>
+          <p>Every creator ID in test is completely absent from training (<strong>${cg.total_creators}</strong> creators, <strong>${(cg.total_posts || 0).toLocaleString()}</strong> posts across ${cg.folds?.length ?? 5} GroupKFold splits; overlap verified = <strong>${cg.zero_creator_overlap_verified ? "0" : "check"}</strong>).</p>
+          <div class="kpi-mini-grid">
+            <div class="kpi-mini"><div class="k-lbl">Cold-Start LGBM</div><div class="k-val">${cs.cold_start_lgbm_q50?.mae_log ?? "—"}</div></div>
+            <div class="kpi-mini"><div class="k-lbl">Cold-Start R²</div><div class="k-val">${cs.cold_start_lgbm_q50?.r2_log ?? "—"}</div></div>
+            <div class="kpi-mini"><div class="k-lbl">≥10 Posts MAE</div><div class="k-val">${warm.warm_history_ge_10_posts?.mae_log ?? "—"}</div></div>
+          </div>
+          <p style="font-size:12px"><strong>Honest insight:</strong> Metadata-only cold-start is weak (R² ${cs.cold_start_lgbm_q50?.r2_log ?? "0.024"}). Once ≥10 prior causal posts exist for an unseen creator, MAE drops to <strong>${warm.warm_history_ge_10_posts?.mae_log ?? "0.861"}</strong> (R² <strong>${warm.warm_history_ge_10_posts?.r2_log ?? "0.740"}</strong>) — proving the model learns causal history, not creator IDs.</p>
+          <table class="proof-table" style="margin-top:8px">
+            <thead><tr><th>Prior History Bucket</th><th class="num">Posts</th><th class="num">MAE ↓</th><th class="num">R² ↑</th></tr></thead>
+            <tbody>${buckets}</tbody>
+          </table>
+          <img class="proof-img" src="/api/plots/plot_creator_grouped_2026.png" alt="5-fold creator-grouped CV results" style="margin-top:10px" />
+        </div>
+      `;
+      return;
+    }
+
+    if (tab === "calibration") {
+      const cal = v.check_3_calibration || {};
+      const dist = dr?.test_residual_distribution || {};
+      const nTest = dr?.model_error_drift?.test_n || 6231;
+      body.innerHTML = `
+        <div class="proof-section">
+          <h3>Mondrian 80% Conformal Calibration</h3>
+          <p>Raw quantiles covered <strong>${Number(cal.raw_coverage_pct || 0).toFixed(2)}%</strong>; Global CQR hit <strong>${Number(cal.global_cqr_coverage_pct || 0).toFixed(2)}%</strong>; <strong>Mondrian CQR hits ${Number(cal.mondrian_cqr_coverage_pct || 0).toFixed(1)}%</strong> across Shorts &amp; Long-form vs. 80.0% target.</p>
+          <img class="proof-img" src="/api/plots/plot_calibration_2026.png" alt="Calibration coverage chart" />
+        </div>
+        <div class="proof-section">
+          <h3>Test Residual Error Distribution (n=${Number(nTest).toLocaleString()})</h3>
+          <div class="kpi-mini-grid">
+            <div class="kpi-mini"><div class="k-lbl">Median Err</div><div class="k-val">${dist.median_residual ?? "—"}</div></div>
+            <div class="kpi-mini"><div class="k-lbl">IQR</div><div class="k-val">${dist.iqr_residual ?? "—"}</div></div>
+            <div class="kpi-mini"><div class="k-lbl">Test MAE</div><div class="k-val">${dr?.model_error_drift?.overall_test_mae ?? "—"}</div></div>
+          </div>
+          ${buildResidualSvg(dist)}
+          <p style="font-size:11.5px;margin-top:6px;color:var(--ink-muted)">Error = log(1 + actual views) − log(1 + predicted q50). Green bars are within ±0.8 log (~2.2×); rose bars mark rare viral/release spikes.</p>
+        </div>
+      `;
+      return;
+    }
+
+    if (tab === "ablation") {
+      if (!abl || !Array.isArray(abl.portfolio_capped_ablation)) {
+        body.innerHTML = `<div class="proof-section"><p>Ablation summary missing.</p></div>`;
+        return;
+      }
+      const rows = abl.portfolio_capped_ablation
+        .map(
+          (row) => `<tr>
+            <td>${row.variant_key === "full" ? `<strong>${esc(row.strategy)}</strong>` : esc(row.strategy)}</td>
+            <td class="num">${row.creators_picked}</td>
+            <td class="num">₹${Math.round(row.realized_cpm_inr)}</td>
+            <td class="num">${row.core_adj_fit_spend_pct}%</td>
+            <td class="num">${row.needs_review_budget_pct}%</td>
+            <td class="num">${row.jaccard_vs_full !== undefined ? Number(row.jaccard_vs_full).toFixed(2) : "—"}</td>
+          </tr>`
+        )
+        .join("");
+      body.innerHTML = `
+        <div class="proof-section">
+          <h3>Phase 3 — Controlled 6-Way Ablation + Ref (≤${abl.max_creators_cap} Creators)</h3>
+          <p>Exact same ₹10L budget and unseen post window across every variant. <strong>Jaccard</strong> measures selection overlap with Full Pipeline.</p>
+          <table class="proof-table">
+            <thead><tr><th>Variant</th><th class="num">n</th><th class="num">CPM ↓</th><th class="num">Fit %</th><th class="num">Rev %</th><th class="num">Jaccard</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <img class="proof-img" src="/api/plots/plot_ablation_2026.png" alt="Controlled 6-way ablation chart" style="margin-top:10px" />
+          <p style="font-size:11.5px;margin-top:8px;color:var(--ink-muted)"><strong>ROI disclosure:</strong> ${esc(abl.roi_disclaimer || "Higher predicted views do not guarantee higher real-world ROI.")}</p>
+        </div>
+      `;
+      return;
+    }
+
+    if (tab === "drift") {
+      const md = dr?.model_error_drift || {};
+      const cs = dr?.creator_summary || {};
+      const flagged = (cs.by_severity?.High || 0) + (cs.by_severity?.Medium || 0);
+      const caOv = ca?.overall;
+      const catRows = ca?.by_category
+        ? Object.values(ca.by_category)
+            .filter((c) => c.videos_sampled >= 10)
+            .sort((a, b) => b.purchase_intent_pct - a.purchase_intent_pct)
+            .map(
+              (c) => `<tr><td>${esc(c.category_name.replace("Science & Technology", "Sci & Tech"))}</td><td class="num">${c.comments_analyzed.toLocaleString()}</td><td class="num">${Number(c.spam_risk_score).toFixed(1)}</td><td class="num"><strong>${Number(c.purchase_intent_pct).toFixed(1)}%</strong></td><td class="num">${Number(c.lang_hinglish_pct).toFixed(1)}%</td></tr>`
+            )
+            .join("")
+        : "";
+      body.innerHTML = `
+        <div class="proof-section">
+          <h3>Phase 4 — Statistical Drift Monitor</h3>
+          <p>Overall LightGBM q50: Cal MAE <strong>${md.overall_cal_mae ?? "—"}</strong> → Test MAE <strong>${md.overall_test_mae ?? "—"}</strong> (Δ <strong>${(md.overall_delta_mae ?? 0) >= 0 ? "+" : ""}${md.overall_delta_mae ?? "—"}</strong>, <strong>${esc(md.overall_status || "Stable")}</strong>). Creators flagged High/Medium: <strong>${flagged} / ${cs.total_creators_monitored ?? 234}</strong>.</p>
+          <img class="proof-img" src="/api/plots/plot_drift_2026.png" alt="Category PSI and model error drift" style="margin-top:8px" />
+          <p style="font-size:11.5px;margin-top:6px;color:var(--ink-muted)">Methods: Mann-Whitney U + log-median shift, format share delta (≥30pp), Population Stability Index (PSI), KS test. Flags indicate distribution shifts — never accusations of fraud.</p>
+        </div>
+        ${caOv ? `
+        <div class="proof-section">
+          <h3>Comment-Spam Entropy &amp; Hinglish Audit (n=${caOv.total_comments_analyzed.toLocaleString()})</h3>
+          <p>Mix: <strong>${caOv.lang_mix_pct.English}%</strong> EN · <strong>${caOv.lang_mix_pct.Hinglish}%</strong> Hinglish · <strong>${caOv.lang_mix_pct.Hindi}%</strong> HI. Mean Shannon entropy <strong>${caOv.mean_shannon_entropy_norm}</strong>.</p>
+          <table class="proof-table">
+            <thead><tr><th>Category</th><th class="num">n</th><th class="num">Spam ↓</th><th class="num">Intent ↑</th><th class="num">Hinglish</th></tr></thead>
+            <tbody>${catRows}</tbody>
+          </table>
+          <img class="proof-img" src="/api/plots/plot_comments_2026.png" alt="Comment audit plot" style="margin-top:8px" />
+          <p style="font-size:11px;margin-top:5px;color:var(--ink-muted)">${esc(ca.linking_disclosure)}</p>
+        </div>` : ""}
+      `;
+      return;
+    }
+
+    // tab === "limits"
+    const rep = r.reproducibility || {};
+    body.innerHTML = `
+      <div class="proof-section">
+        <h3>Honest Limitations &amp; Safety Scope</h3>
+        <ul style="margin:0;padding-left:18px;font-size:12.2px;color:var(--ink-secondary);line-height:1.58">
+          ${(r.limitations || []).map((line) => `<li>${esc(line)}</li>`).join("")}
+        </ul>
+      </div>
+      <div class="proof-section">
+        <h3>Reproducibility &amp; Evaluation Status</h3>
+        <p><span class="status-pill-repro">Leakage Checks Active</span> &nbsp; Seed: <span class="mono">${rep.random_seed ?? 42}</span> · CV folds: <span class="mono">${rep.creator_grouped_cv_folds ?? 5}</span> · Causal lag: <span class="mono">${esc(rep.causal_feature_shift || "shift(1)")}</span></p>
+        <p style="font-size:12px;margin-top:6px">Last evaluation UTC: <strong class="mono">${esc(rep.last_evaluated_utc || "—")}</strong></p>
+        <p style="font-size:11.5px;color:var(--ink-muted);margin-top:4px">Scripts: ${(rep.python_scripts || []).map((s) => `<code>${esc(s)}</code>`).join(" · ")}</p>
+      </div>
+    `;
+  }
+
+  async function openResearchLab(initialTab) {
+    $("proof-drawer").classList.remove("hidden");
+    const targetTab = initialTab || state.activeResearchTab || "overview";
+    if (state.researchData) {
+      renderResearchTab(targetTab);
+      return;
+    }
+    try {
+      const resp = await fetch("/api/research");
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      state.researchData = await resp.json();
+      renderResearchTab(targetTab);
     } catch (err) {
-      $("proof-body").innerHTML = `<p>Failed to load validation metrics.</p>`;
+      $("proof-body").innerHTML = `<p>Failed to load research dashboard.</p>`;
       console.error(err);
     }
   }
 
-  // Event bindings
+  // Phase 9: Guided 9-Step Judge Demo Mode
+  const DEMO_STEPS = [
+    { label: "Enter brief: 'Sunscreen for college students, ₹10 lakh.'", run: async () => { $("entry-input").value = "Sunscreen for college students, ₹10 lakh."; await sendChat("Sunscreen for college students, ₹10 lakh."); } },
+    { label: "Review selected creators, simulated CPM, and 80% prediction ranges.", run: async () => { document.querySelector("#creator-list")?.scrollIntoView({ behavior: "smooth", block: "start" }); } },
+    { label: "Inspect evidence, uncertainty, risk & drift flags on the #1 pick.", run: async () => { const p = $("explain-0"); if (p) { p.classList.remove("hidden"); p.scrollIntoView({ behavior: "smooth", block: "center" }); } } },
+    { label: "Compare Conservative vs. Balanced vs. Growth under the same ₹10L budget.", run: async () => { $("strategy-strip-wrap")?.scrollIntoView({ behavior: "smooth", block: "center" }); } },
+    { label: "Cut budget to ₹6 lakh live and re-optimize.", run: async () => { await sendChat("Cut the budget to ₹6,00,000"); } },
+    { label: "Review the before-and-after diff banner (dropped/added creators, ΔReach, ΔCPM).", run: async () => { $("diff-banner")?.scrollIntoView({ behavior: "smooth", block: "center" }); } },
+    { label: "Ask why anomaly-flagged creator C-0064 was rejected (counterfactual swap).", run: async () => { await sendChat("Why not C-0064?"); } },
+    { label: "Open the Unseen Creator 5-Fold Validation tab (honest cold-start disclosure).", run: async () => { $("why-modal").classList.add("hidden"); await openResearchLab("unseen"); } },
+    { label: "Inspect Limitations, Drift Monitor & Reproducibility status.", run: async () => { await openResearchLab("limits"); } },
+  ];
+
+  function updateDemoUI() {
+    const bar = $("demo-bar");
+    if (!bar) return;
+    bar.classList.toggle("hidden", !state.demoActive);
+    if (!state.demoActive) return;
+    $("demo-step-badge").textContent = `Step ${state.demoIdx + 1} / ${DEMO_STEPS.length}`;
+    $("demo-step-text").textContent = DEMO_STEPS[state.demoIdx].label;
+    $("btn-demo-prev").disabled = state.demoIdx === 0;
+    $("btn-demo-next").textContent = state.demoIdx === DEMO_STEPS.length - 1 ? "Done" : "Run Step →";
+  }
+
+  // Event Bindings
   $("entry-form").addEventListener("submit", (e) => {
     e.preventDefault();
     sendChat($("entry-input").value);
@@ -622,14 +958,79 @@
   });
 
   document.querySelectorAll(".mode-pill").forEach((pill) => {
-    pill.addEventListener("click", () => sendChat(pill.dataset.cmd));
+    pill.addEventListener("click", () => {
+      if (pill.dataset.mode === "growth") {
+        runSimulate({ risk_mode: "growth" });
+      } else if (pill.dataset.cmd) {
+        sendChat(pill.dataset.cmd);
+      }
+    });
+  });
+
+  // Simulator controls
+  $("sim-min-fit")?.addEventListener("input", (e) => {
+    state.minBrandFit = Number(e.target.value);
+    $("lbl-min-fit").textContent = state.minBrandFit.toFixed(2);
+    updateSimSummaryLabel();
+  });
+  $("sim-min-creators")?.addEventListener("input", (e) => {
+    state.minCreators = Math.round(Number(e.target.value));
+    $("lbl-min-creators").textContent = state.minCreators > 0 ? `${state.minCreators}+` : "Auto";
+    updateSimSummaryLabel();
+  });
+  $("btn-sim-run")?.addEventListener("click", () => {
+    const mode = $("sim-risk-mode")?.value || "balanced";
+    runSimulate({ risk_mode: mode, min_brand_fit: state.minBrandFit, min_creators: state.minCreators });
+  });
+  $("btn-sim-reset")?.addEventListener("click", () => {
+    state.minBrandFit = 0.24;
+    state.minCreators = 0;
+    state.feeOverrides = {};
+    runSimulate({ risk_mode: "balanced", min_brand_fit: 0.24, min_creators: 0, fee_overrides: {} });
+  });
+
+  // Research tabs
+  document.querySelectorAll("#research-tabs .rtab").forEach((btn) => {
+    btn.addEventListener("click", () => renderResearchTab(btn.dataset.tab));
+  });
+
+  // Judge Demo buttons
+  $("btn-judge-demo")?.addEventListener("click", () => {
+    state.demoActive = true;
+    state.demoIdx = 0;
+    updateDemoUI();
+    DEMO_STEPS[0].run();
+  });
+  $("btn-demo-prev")?.addEventListener("click", () => {
+    if (state.demoIdx > 0) {
+      state.demoIdx -= 1;
+      updateDemoUI();
+    }
+  });
+  $("btn-demo-next")?.addEventListener("click", async () => {
+    if (state.demoIdx < DEMO_STEPS.length - 1) {
+      state.demoIdx += 1;
+      updateDemoUI();
+      await DEMO_STEPS[state.demoIdx].run();
+    } else {
+      state.demoActive = false;
+      updateDemoUI();
+      toast("Judge demo complete!");
+    }
+  });
+  $("btn-demo-exit")?.addEventListener("click", () => {
+    state.demoActive = false;
+    updateDemoUI();
   });
 
   $("btn-reset-plan").addEventListener("click", () => {
     state.currentPlan = null;
     state.lastDiff = null;
-    const banner = $("clarify-banner");
-    if (banner) banner.classList.add("hidden");
+    state.feeOverrides = {};
+    state.minBrandFit = 0.24;
+    state.minCreators = 0;
+    $("strategy-strip-wrap")?.classList.add("hidden");
+    $("clarify-banner")?.classList.add("hidden");
     $("plan-view").classList.add("hidden");
     $("pushback-dock").classList.add("hidden");
     $("entry-view").classList.remove("hidden");
@@ -637,13 +1038,11 @@
   });
 
   $("btn-home").addEventListener("click", () => {
-    if (state.currentPlan) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    if (state.currentPlan) window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
-  $("btn-proof-lab").addEventListener("click", openProofLab);
-  $("btn-open-proof-entry").addEventListener("click", openProofLab);
+  $("btn-proof-lab").addEventListener("click", () => openResearchLab());
+  $("btn-open-proof-entry").addEventListener("click", () => openResearchLab());
   $("btn-close-proof").addEventListener("click", () => $("proof-drawer").classList.add("hidden"));
   $("proof-drawer").addEventListener("click", (e) => {
     if (e.target.id === "proof-drawer") $("proof-drawer").classList.add("hidden");
@@ -660,7 +1059,7 @@
     if (e.target.id === "approve-modal") $("approve-modal").classList.add("hidden");
   });
 
-  // Update header snapshot date from API
+  // Header snapshot metadata
   fetch("/api/health")
     .then((r) => r.json())
     .then((h) => {

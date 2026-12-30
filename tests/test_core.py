@@ -238,6 +238,170 @@ def test_fastapi_routes():
     assert r_plot.status_code == 200
 
 
+def test_creator_grouped_split_zero_overlap():
+    cg_path = ROOT / "artifacts" / "creator_grouped_validation_2026.json"
+    assert cg_path.exists(), "Missing creator_grouped_validation_2026.json"
+    cg = json.loads(cg_path.read_text(encoding="utf-8"))
+    assert len(cg["folds"]) == 5
+    assert cg["total_creators"] >= 200
+    assert cg["total_posts"] >= 20_000
+    assert cg["zero_creator_overlap_verified"] is True
+    for f in cg["folds"]:
+        assert f["test_creators"] > 0 and f["test_posts"] > 0 and f["creator_overlap"] == 0
+    cs = cg["cold_start_oof_metrics"]
+    assert cs["cold_start_lgbm_q50"]["mae_log"] < cs["global_median"]["mae_log"]
+    warm = cg["unseen_creator_with_history_metrics"]
+    assert warm["warm_history_ge_10_posts"]["mae_log"] < cs["cold_start_lgbm_q50"]["mae_log"]
+
+
+def test_cold_start_fallback_prediction():
+    from agents.influencer_intel import InfluencerIntel
+
+    p26 = ROOT / "data" / "processed" / "posts_features_2026.parquet"
+    sp26 = ROOT / "artifacts" / "split_info_2026.json"
+    split = json.loads(sp26.read_text(encoding="utf-8"))
+    df = pd.read_parquet(p26)
+    pre_df = df[df["published_at"] < pd.Timestamp(split["t_today"])].copy()
+    intel = InfluencerIntel(pre_df, pd.Timestamp(split["t_today"]))
+    fb = intel.predict_cold_start("Howto & Style", is_short=1)
+    assert fb["prediction_basis"] == "cold_start_fallback"
+    assert fb["pred_views_lo"] <= fb["pred_views_mid"] <= fb["pred_views_hi"]
+    assert fb["pred_views_mid"] > 0
+    assert "history_dependency_note" in fb and len(fb["history_dependency_note"]) > 10
+
+
+def test_drift_monitor_outputs_and_non_accusatory():
+    dr_path = ROOT / "artifacts" / "drift_report_2026.json"
+    assert dr_path.exists(), "Missing drift_report_2026.json"
+    dr = json.loads(dr_path.read_text(encoding="utf-8"))
+    assert dr["creator_summary"]["total_creators_monitored"] >= 200
+    assert "model_error_drift" in dr
+    rd = dr["test_residual_distribution"]
+    assert len(rd["counts"]) >= 10 and len(rd["bin_edges"]) == len(rd["counts"]) + 1
+    assert "overall_cal_mae" in dr["model_error_drift"] and "overall_test_mae" in dr["model_error_drift"]
+    # Verify non-accusatory framing
+    raw_txt = dr_path.read_text(encoding="utf-8").lower()
+    assert "confirmed fraud" not in raw_txt and "is a scammer" not in raw_txt
+
+
+def test_risk_strategies_and_compare_determinism():
+    p26 = ROOT / "data" / "processed" / "posts_features_2026.parquet"
+    pr26 = ROOT / "data" / "processed" / "creator_pricing_simulated_2026.csv"
+    sp26 = ROOT / "artifacts" / "split_info_2026.json"
+    split = json.loads(sp26.read_text(encoding="utf-8"))
+    planner = CampaignPlanner(str(p26), str(pr26), pd.Timestamp(split["t_today"]))
+    brief = "Sunscreen for college students, ₹10 lakh."
+
+    c1 = planner.compare_strategies(brief, 1_000_000)
+    c2 = planner.compare_strategies(brief, 1_000_000)
+    assert c1["strategies"] == c2["strategies"], "Optimizer must be strictly deterministic!"
+
+    st = c1["strategies"]
+    assert set(st.keys()) == {"conservative", "balanced", "growth"}
+    assert st["conservative"]["review_budget_share_pct"] == 0.0
+    assert st["conservative"]["spent_inr"] <= 1_000_000
+    assert st["balanced"]["spent_inr"] <= 1_000_000
+    assert st["growth"]["spent_inr"] <= 1_000_000
+    assert st["growth"]["expected_views_mid"] >= st["conservative"]["expected_views_mid"]
+    assert "does not guarantee" in c1["guarantee_disclaimer"].lower()
+
+
+def test_min_brand_fit_diversity_and_fee_overrides():
+    p26 = ROOT / "data" / "processed" / "posts_features_2026.parquet"
+    pr26 = ROOT / "data" / "processed" / "creator_pricing_simulated_2026.csv"
+    sp26 = ROOT / "artifacts" / "split_info_2026.json"
+    split = json.loads(sp26.read_text(encoding="utf-8"))
+    planner = CampaignPlanner(str(p26), str(pr26), pd.Timestamp(split["t_today"]))
+    brief = "Sunscreen for college students, ₹10 lakh."
+
+    base = planner.build_plan(brief, 1_000_000, min_brand_fit=0.55, min_creators=10)
+    assert base["summary"]["creators_count"] >= 10
+    assert all(c["brand_fit_score"] >= 0.55 for c in base["selected"])
+    assert all(c["exp_views_lo"] <= c["exp_views_mid"] <= c["exp_views_hi"] for c in base["selected"])
+
+    target_cid = base["selected"][0]["creator_id"]
+    custom_fee = 250_000
+    ov = planner.build_plan(brief, 1_000_000, pinned_creators=[target_cid], fee_overrides={target_cid: custom_fee})
+    hit = [c for c in ov["selected"] if c["creator_id"] == target_cid]
+    assert hit and hit[0]["is_custom_fee"] is True and hit[0]["simulated_price_inr"] == custom_fee
+
+
+def test_explainability_payload_structure():
+    p26 = ROOT / "data" / "processed" / "posts_features_2026.parquet"
+    pr26 = ROOT / "data" / "processed" / "creator_pricing_simulated_2026.csv"
+    sp26 = ROOT / "artifacts" / "split_info_2026.json"
+    split = json.loads(sp26.read_text(encoding="utf-8"))
+    planner = CampaignPlanner(str(p26), str(pr26), pd.Timestamp(split["t_today"]))
+    plan = planner.build_plan("Sunscreen for college students, ₹10 lakh.", 1_000_000)
+    ex = plan["selected"][0]["explainability"]
+    for key in (
+        "why_selected",
+        "observed_facts",
+        "model_predictions",
+        "simulated_pricing",
+        "brand_fit_evidence",
+        "risk_indicators",
+        "alternatives_rejected",
+    ):
+        assert key in ex, f"Missing explainability section: {key}"
+    assert ex["simulated_pricing"]["is_simulated"] is True
+    assert len(ex["alternatives_rejected"]) >= 1
+
+
+def test_upgraded_number_and_claim_safety_guard():
+    from llm.number_guard import verify_reply_safety
+
+    payload = {"summary": {"spent_inr": 995_000, "blended_cpm_inr": 131.3}, "selected": [{"creator_id": "C-0010"}]}
+    good = verify_reply_safety("Allocate ₹9,95,000 including C-0010 at ₹131 CPM.", payload, allowed_creator_ids=["C-0010"])
+    assert good["is_safe"] is True and not good["unknown_creator_ids"] and not good["unsupported_claims"]
+    assert "Does not verify arbitrary" in good["verification_scope"]
+
+    bad_id = verify_reply_safety("Swap in C-9999 at ₹131 CPM.", payload, allowed_creator_ids=["C-0010"])
+    assert bad_id["is_safe"] is False and "C-9999" in bad_id["unknown_creator_ids"]
+
+    bad_claim = verify_reply_safety(
+        "C-0010 has guaranteed ROI and C-0010 is a confirmed bot with zero hallucinations.",
+        payload,
+        allowed_creator_ids=["C-0010"],
+    )
+    assert bad_claim["is_safe"] is False and len(bad_claim["unsupported_claims"]) >= 3
+
+    bad_num = verify_reply_safety("Spend ₹9,95,000 for 142.3L views.", payload, allowed_creator_ids=["C-0010"])
+    assert bad_num["is_safe"] is False and "142.3" in bad_num["ungrounded_numbers"]
+
+
+def test_new_api_endpoints_and_error_handling():
+    from fastapi.testclient import TestClient
+    import api.main as api_main
+
+    client = TestClient(api_main.app)
+
+    r_cmp = client.post("/api/compare-strategies", json={"brief": "Sunscreen for college students", "budget_inr": 1_000_000})
+    assert r_cmp.status_code == 200
+    assert set(r_cmp.json()["strategies"].keys()) == {"conservative", "balanced", "growth"}
+
+    r_sim = client.post(
+        "/api/simulate",
+        json={"brief": "Sunscreen for college students", "budget_inr": 600_000, "risk_mode": "growth", "min_brand_fit": 0.4},
+    )
+    assert r_sim.status_code == 200
+    assert r_sim.json()["plan"]["summary"]["spent_inr"] <= 600_000
+
+    r_dr = client.get("/api/drift")
+    assert r_dr.status_code == 200 and "model_error_drift" in r_dr.json()
+
+    r_res = client.get("/api/research")
+    assert r_res.status_code == 200
+    rd = r_res.json()
+    for k in ("data_audit", "validation", "creator_grouped", "ablation", "drift", "limitations", "reproducibility"):
+        assert rd.get(k) is not None, f"Missing /api/research field: {k}"
+
+    assert client.get("/api/plots/plot_creator_grouped_2026.png").status_code == 200
+    assert client.get("/api/plots/plot_drift_2026.png").status_code == 200
+    assert client.get("/api/plots/does_not_exist.png").status_code == 404
+    assert client.post("/api/plan", json={"brief": "hi", "budget_inr": 100}).status_code == 422
+
+
 if __name__ == "__main__":
     test_fns = [(n, fn) for n, fn in list(globals().items()) if n.startswith("test_") and callable(fn)]
     for name, fn in test_fns:

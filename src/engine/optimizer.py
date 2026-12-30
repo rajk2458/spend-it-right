@@ -12,12 +12,28 @@ import numpy as np
 import pandas as pd
 
 from agents.campaign_auditor import CampaignAuditor
+from agents.drift_monitor import compute_creator_drift_map
 from agents.influencer_intel import InfluencerIntel
 from agents.trend_scout import TrendScout, extract_topic_tags
 from engine.conflict_resolver import resolve_creator
 
 # Diminishing reach factor for multiple sponsored posts with the same creator
 MULTI_POST_DECAY = {1: 1.00, 2: 0.88, 3: 0.78}
+
+# Strategy risk-aversion weights on downside spread (q50 - q10)
+STRATEGY_DOWNSIDE_LAMBDA = {
+    "conservative": 0.55,
+    "balanced": 0.25,
+    "experimental": 0.05,
+    "growth": 0.00,
+}
+
+STRATEGY_MAX_REVIEW_SHARE = {
+    "conservative": 0.0,
+    "balanced": 0.15,
+    "experimental": 0.25,
+    "growth": 0.20,
+}
 
 
 def _short_num(n: float | int) -> str:
@@ -83,10 +99,11 @@ class CampaignPlanner:
             zip(self.pricing_df["creator_id"], self.pricing_df["primary_category_name"].astype(str))
         )
 
-        # Initialize all 3 specialist agents strictly on pre-T_today history
+        # Initialize all 3 specialist agents + drift monitor strictly on pre-T_today history
         self.trend_scout = TrendScout(self.pre_df, t_today)
         self.influencer_intel = InfluencerIntel(self.pre_df, t_today)
         self.campaign_auditor = CampaignAuditor(self.pre_df)
+        self.drift_map = compute_creator_drift_map(self.pre_df, t_today)
 
     def _score_universe(
         self,
@@ -97,21 +114,31 @@ class CampaignPlanner:
         avoid_terms: list[str] | None = None,
         prefer_tutorial: bool = False,
         excluded_creators: list[str] | None = None,
+        min_brand_fit: float = 0.24,
+        fee_overrides: dict[str, int] | None = None,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         goal_topics = extract_topic_tags(brief)
         intel_map = self.influencer_intel.predict_all(prefer_tutorial=prefer_tutorial)
         audit_map = self.campaign_auditor.audit_all(brief, avoid_terms=avoid_terms)
         excl_set = set(excluded_creators or [])
+        overrides = {str(k).upper().strip(): max(1_000, int(v)) for k, v in (fee_overrides or {}).items()}
+        lam = STRATEGY_DOWNSIDE_LAMBDA.get(risk_mode, 0.25)
 
         eligible: list[dict[str, Any]] = []
         skipped: list[dict[str, Any]] = []
 
-        for cid, price in self.price_map.items():
+        for cid, base_price in self.price_map.items():
             if cid not in intel_map or cid not in audit_map:
                 continue
+            price = overrides.get(cid, base_price)
+            is_custom_fee = cid in overrides
             intel = intel_map[cid]
             audit = audit_map[cid]
             cat = self.cat_map[cid]
+            drift = self.drift_map.get(cid, {
+                "drift_type": "Stable", "severity": "None", "detection_date": self.t_today.strftime("%Y-%m-%d"),
+                "evidence": "No significant drift detected.", "suggested_response": "No action needed.", "reliability_warning": None,
+            })
             trend = self.trend_scout.score_creator(cid, cat, goal_topics=goal_topics)
             policy = resolve_creator(intel, trend, audit, price, budget_inr, risk_mode=risk_mode)
 
@@ -136,33 +163,54 @@ class CampaignPlanner:
             adj_eng = int(round(intel["pred_engagements_mid"] * t_mult * shrink_factor))
             lift_vs_recent5_pct = round((adj_mid / recent_anchor - 1.0) * 100.0, 1)
 
+            # Explicit risk-adjusted reach score: penalizes downside uncertainty (q50 - q10) by strategy lambda
+            risk_adj_views = float(max(adj_lo, adj_mid - lam * max(0, adj_mid - adj_lo)))
+            if risk_mode == "conservative":
+                # Conservative mode explicitly rewards lower-bound reliability
+                base_views_metric = 0.45 * adj_lo + 0.55 * risk_adj_views
+            elif risk_mode == "growth":
+                # Growth mode emphasizes high predicted upside reach (still subject to audit & exposure caps)
+                base_views_metric = 0.85 * adj_mid + 0.15 * adj_hi
+            else:
+                base_views_metric = risk_adj_views
+
             # Utility score depends on manager's objective with stronger brand-fit discipline
             fit = audit["brand_fit_score"]
             audit_pen = audit["audit_penalty"]
             unc_pen = policy["uncertainty_penalty"]
+            drift_pen = 0.88 if drift["severity"] == "High" else (0.95 if drift["severity"] == "Medium" else 1.0)
             tut_bonus = 1.15 if (prefer_tutorial and intel["is_tutorial_creator"]) else 1.0
 
             if objective == "reach":
-                outcome = adj_mid
+                outcome = base_views_metric
                 fit_weight = 0.25 + 0.75 * (fit ** 1.2)
             elif objective == "engagement":
                 outcome = adj_eng * 25.0  # put on comparable scale
                 fit_weight = max(0.05, fit ** 1.5)
             else:  # balanced
-                outcome = 0.65 * adj_mid + 0.35 * (adj_eng * 25.0)
+                outcome = 0.65 * base_views_metric + 0.35 * (adj_eng * 25.0)
                 fit_weight = max(0.05, fit ** 1.45)
 
             # Risk-adjusted expected utility per rupee
-            utility_per_inr = (outcome * fit_weight * audit_pen * unc_pen * tut_bonus) / max(price, 1)
+            utility_per_inr = (outcome * fit_weight * audit_pen * unc_pen * drift_pen * tut_bonus) / max(price, 1)
+
+            exp_cpm_expected = round(price / max(adj_mid, 1.0) * 1000.0, 1)
+            exp_cpm_conservative = round(price / max(adj_lo, 1.0) * 1000.0, 1)
 
             rec = {
                 "creator_id": cid,
                 "category_name": cat,
                 "simulated_price_inr": int(price),
+                "base_simulated_price_inr": int(base_price),
                 "is_simulated_price": True,
+                "is_custom_fee": bool(is_custom_fee),
                 "pred_views_lo": adj_lo,
                 "pred_views_mid": adj_mid,
                 "pred_views_hi": adj_hi,
+                "conservative_views": adj_lo,
+                "risk_adjusted_views": int(round(risk_adj_views)),
+                "exp_cpm_expected_inr": exp_cpm_expected,
+                "exp_cpm_conservative_inr": exp_cpm_conservative,
                 "raw_model_pred_mid": intel["pred_views_mid"],
                 "usual_views_median": intel["usual_views_median"],
                 "recent_5_views_median": int(round(recent_anchor)),
@@ -175,6 +223,11 @@ class CampaignPlanner:
                 "interval_hi_to_lo_ratio": intel["interval_hi_to_lo_ratio"],
                 "confidence": intel["confidence"],
                 "prev_post_count": intel["prev_post_count"],
+                "prediction_basis": intel.get("prediction_basis", "history_backed"),
+                "history_dependency_note": intel.get(
+                    "history_dependency_note",
+                    f"Forecast uses {intel['prev_post_count']} prior observed posts for {cid}.",
+                ),
                 "tutorial_post_count": intel["tutorial_post_count"],
                 "is_tutorial_creator": intel["is_tutorial_creator"],
                 "primary_format": intel.get("primary_format", "Long-form"),
@@ -188,13 +241,16 @@ class CampaignPlanner:
                 "audit_status": audit["status"],
                 "audit_penalty": audit_pen,
                 "audit_checks": audit["checks"],
+                "drift": drift,
+                "drift_severity": drift["severity"],
+                "drift_penalty": drift_pen,
                 "brand_fit_score": fit,
                 "category_fit_tier": audit.get("category_fit_tier", "Broad"),
                 "like_z": audit["like_z"],
                 "comment_z": audit["comment_z"],
                 "max_view_spike_x": audit["max_view_spike_x"],
                 "utility_per_inr": float(utility_per_inr),
-                "single_post_utility": float(outcome * fit_weight * audit_pen * unc_pen * tut_bonus),
+                "single_post_utility": float(outcome * fit_weight * audit_pen * unc_pen * drift_pen * tut_bonus),
                 "max_posts": policy["max_posts"],
                 "max_spend_share": policy["max_spend_share"],
                 "recommended_format": policy["recommended_format"],
@@ -203,9 +259,11 @@ class CampaignPlanner:
                 "exclude_reason": "Excluded by your instruction." if cid in excl_set else policy["exclude_reason"],
             }
 
-            if rec["excluded"] or fit < 0.24:
+            if rec["excluded"] or fit < float(min_brand_fit):
                 if not rec["exclude_reason"]:
-                    rec["exclude_reason"] = f"Low brand fit ({fit:.2f}) for this campaign brief."
+                    rec["exclude_reason"] = (
+                        f"Brand fit {fit:.2f} is below minimum constraint ({float(min_brand_fit):.2f}) for this brief."
+                    )
                 skipped.append(rec)
             else:
                 eligible.append(rec)
@@ -220,14 +278,16 @@ class CampaignPlanner:
         budget_inr: int,
         pinned: list[str] | None = None,
         max_creators: int | None = None,
+        min_creators: int = 0,
         risk_mode: str = "balanced",
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         if max_creators is None:
             # Practical campaign size: scales naturally with budget (e.g., 11 at ₹10L, 7 at ₹6L)
             max_creators = int(np.clip(round(budget_inr / 90_000), 6, 12))
+        max_creators = max(max_creators, int(min_creators or 0))
 
         # Portfolio-level cap on total spend allocated to 'Needs Review' creators
-        max_review_share = {"conservative": 0.0, "balanced": 0.15, "experimental": 0.25}.get(risk_mode, 0.15)
+        max_review_share = STRATEGY_MAX_REVIEW_SHARE.get(risk_mode, 0.15)
         max_review_inr = budget_inr * max_review_share
 
         by_id = {r["creator_id"]: r for r in eligible}
@@ -246,18 +306,34 @@ class CampaignPlanner:
 
         # 2) Two-pass greedy allocation:
         #    Pass A respects strict diversification caps (max_creators, max_spend_share, and portfolio review cap).
+        #    When min_creators > len(chosen_posts), prefer adding distinct creators before doubling up.
         #    Pass B deploys leftover budget (>8% remaining) into non-flagged creators only.
         def _greedy_fill(allow_relaxed: bool) -> None:
             nonlocal spent, review_spent
             while True:
                 best_cid = None
                 best_marg_per_inr = 0.0
+                need_diversity = (not allow_relaxed) and len(chosen_posts) < int(min_creators or 0)
                 for r in eligible:
                     cid = r["creator_id"]
                     price = r["simulated_price_inr"]
                     if price > (budget_inr - spent):
                         continue
                     cur_p = chosen_posts.get(cid, 0)
+                    if need_diversity and cur_p > 0:
+                        # Skip repeat posts until diversity target is met (if affordable distinct creators exist)
+                        has_new_candidate = any(
+                            cand["creator_id"] not in chosen_posts
+                            and cand["simulated_price_inr"] <= (budget_inr - spent)
+                            and (
+                                cand["audit_status"] != "Needs Review"
+                                or cand["creator_id"] in (pinned or [])
+                                or (review_spent + cand["simulated_price_inr"] <= max_review_inr)
+                            )
+                            for cand in eligible
+                        )
+                        if has_new_candidate:
+                            continue
                     max_p = r["max_posts"]
                     if allow_relaxed and r["audit_status"] != "Needs Review":
                         if r["audit_status"] == "Verified" and max_p >= 2:
@@ -269,7 +345,7 @@ class CampaignPlanner:
                             max_p = max(max_p, 2)
                     if cur_p >= max_p:
                         continue
-                    cap_limit = max_creators + (8 if allow_relaxed else 0)
+                    cap_limit = max_creators + (20 if allow_relaxed else 0)
                     if cur_p == 0 and len(chosen_posts) >= cap_limit:
                         continue
 
@@ -310,29 +386,126 @@ class CampaignPlanner:
         if (budget_inr - spent) > budget_inr * 0.08:
             _greedy_fill(allow_relaxed=True)
 
-        # Build selected list with exact diminishing-returns math
+        runners_up = [r for r in eligible if r["creator_id"] not in chosen_posts][:5]
+
+        # Build selected list with exact diminishing-returns math + Phase 5 structured explainability
         selected: list[dict[str, Any]] = []
         for cid, posts in chosen_posts.items():
             r = by_id[cid]
             total_mult = sum(MULTI_POST_DECAY.get(k, 0.72) for k in range(1, posts + 1))
             total_spend = posts * r["simulated_price_inr"]
+            exp_lo = int(round(r["pred_views_lo"] * total_mult))
+            exp_mid = int(round(r["pred_views_mid"] * total_mult))
+            exp_hi = int(round(r["pred_views_hi"] * total_mult))
+            exp_risk_adj = int(round(r["risk_adjusted_views"] * total_mult))
+            exp_eng = int(round(r["expected_engagements"] * total_mult))
+            exp_cpm = round(total_spend / max(exp_mid, 1.0) * 1000.0, 1)
+            exp_cpm_cons = round(total_spend / max(exp_lo, 1.0) * 1000.0, 1)
+
             item = {
                 **r,
                 "posts": posts,
                 "spend_inr": int(total_spend),
                 "spend_share_pct": round(total_spend / max(budget_inr, 1) * 100.0, 1),
-                "exp_views_lo": int(round(r["pred_views_lo"] * total_mult)),
-                "exp_views_mid": int(round(r["pred_views_mid"] * total_mult)),
-                "exp_views_hi": int(round(r["pred_views_hi"] * total_mult)),
-                "exp_engagements": int(round(r["expected_engagements"] * total_mult)),
-                "exp_cpm_inr": round(total_spend / max(r["pred_views_mid"] * total_mult, 1.0) * 1000.0, 1),
+                "exp_views_lo": exp_lo,
+                "exp_views_mid": exp_mid,
+                "exp_views_hi": exp_hi,
+                "conservative_views": exp_lo,
+                "risk_adjusted_views": exp_risk_adj,
+                "exp_engagements": exp_eng,
+                "exp_cpm_inr": exp_cpm,
+                "exp_cpm_expected_inr": exp_cpm,
+                "exp_cpm_conservative_inr": exp_cpm_cons,
                 "pinned": cid in (pinned or []),
             }
             item["rationale"] = _build_creator_rationale(item)
+
+            alt_rejected = []
+            for alt in runners_up[:2]:
+                reason = (
+                    f"Lower risk-adjusted utility/₹ than {cid} under {risk_mode} mode"
+                    if alt["audit_status"] == "Verified"
+                    else f"Audit status '{alt['audit_status']}': {alt['audit_checks'][0]}"
+                )
+                alt_rejected.append({
+                    "creator_id": alt["creator_id"],
+                    "category_name": alt["category_name"],
+                    "simulated_price_inr": alt["simulated_price_inr"],
+                    "pred_views_mid": alt["pred_views_mid"],
+                    "brand_fit_score": alt["brand_fit_score"],
+                    "audit_status": alt["audit_status"],
+                    "why_rejected": reason,
+                })
+
+            drift_info = r.get("drift") or {}
+            risk_items = list(r["audit_checks"][:2])
+            if drift_info.get("severity") in ("Medium", "High"):
+                risk_items.append(f"Drift ({drift_info['severity']}): {drift_info.get('evidence', '')}")
+            if r["confidence"] == "Low":
+                risk_items.append(f"Wide 80% prediction band ({r['interval_hi_to_lo_ratio']}x hi/lo ratio).")
+
+            item["explainability"] = {
+                "why_selected": item["rationale"],
+                "observed_facts": {
+                    "prev_post_count": r["prev_post_count"],
+                    "usual_views_median": r["usual_views_median"],
+                    "recent_5_views_median": r["recent_5_views_median"],
+                    "primary_format": r.get("primary_format", "Long-form"),
+                    "short_share_pct": r.get("short_share_pct", 0.0),
+                    "tutorial_post_count": r["tutorial_post_count"],
+                    "trend_velocity_pct_4w": r["trend_velocity_pct_4w"],
+                    "source": "2024–2026 anonymized YouTube API archive (pre-cutoff)",
+                },
+                "model_predictions": {
+                    "single_post_lo": r["pred_views_lo"],
+                    "single_post_mid": r["pred_views_mid"],
+                    "single_post_hi": r["pred_views_hi"],
+                    "total_lo": exp_lo,
+                    "total_mid": exp_mid,
+                    "total_hi": exp_hi,
+                    "risk_adjusted_total": exp_risk_adj,
+                    "lift_capped": bool(r.get("lift_capped")),
+                    "prediction_basis": r.get("prediction_basis", "history_backed"),
+                    "history_dependency_note": r.get("history_dependency_note", ""),
+                    "mondrian_group": r.get("mondrian_group", "global"),
+                    "source": "LightGBM q50 + calibrated 80% Mondrian conformal band",
+                },
+                "simulated_pricing": {
+                    "fee_per_post_inr": r["simulated_price_inr"],
+                    "base_simulated_fee_inr": r.get("base_simulated_price_inr", r["simulated_price_inr"]),
+                    "total_spend_inr": int(total_spend),
+                    "spend_share_pct": item["spend_share_pct"],
+                    "is_simulated": True,
+                    "is_custom_override": bool(r.get("is_custom_fee", False)),
+                    "cpm_expected_inr": exp_cpm,
+                    "cpm_conservative_inr": exp_cpm_cons,
+                    "note": (
+                        "User-supplied fee override used for simulation."
+                        if r.get("is_custom_fee")
+                        else "Simulated market fee derived from pre-cutoff median views — not an actual quote."
+                    ),
+                },
+                "brand_fit_evidence": {
+                    "score": r["brand_fit_score"],
+                    "tier": r.get("category_fit_tier", "Broad"),
+                    "category_name": r["category_name"],
+                    "trend_status": r["trend_status"],
+                    "trend_driver": r["trend_driver"],
+                },
+                "risk_indicators": {
+                    "audit_status": r["audit_status"],
+                    "confidence": r["confidence"],
+                    "drift_severity": drift_info.get("severity", "None"),
+                    "drift_type": drift_info.get("drift_type", "Stable"),
+                    "drift_warning": drift_info.get("reliability_warning"),
+                    "notes": risk_items,
+                    "disclaimer": "Statistical flags indicate variance or distribution shifts — never accusations of fraud.",
+                },
+                "alternatives_rejected": alt_rejected,
+            }
             selected.append(item)
 
         selected.sort(key=lambda x: x["spend_inr"], reverse=True)
-        runners_up = [r for r in eligible if r["creator_id"] not in chosen_posts][:5]
         return selected, runners_up
 
     def build_plan(
@@ -345,6 +518,9 @@ class CampaignPlanner:
         prefer_tutorial: bool = False,
         pinned_creators: list[str] | None = None,
         excluded_creators: list[str] | None = None,
+        min_brand_fit: float = 0.24,
+        min_creators: int = 0,
+        fee_overrides: dict[str, int] | None = None,
     ) -> dict[str, Any]:
         eligible, skipped = self._score_universe(
             brief=brief,
@@ -354,16 +530,26 @@ class CampaignPlanner:
             avoid_terms=avoid_terms,
             prefer_tutorial=prefer_tutorial,
             excluded_creators=excluded_creators,
+            min_brand_fit=min_brand_fit,
+            fee_overrides=fee_overrides,
         )
-        selected, runners_up = self._allocate(eligible, budget_inr, pinned=pinned_creators, risk_mode=risk_mode)
+        selected, runners_up = self._allocate(
+            eligible,
+            budget_inr,
+            pinned=pinned_creators,
+            min_creators=min_creators,
+            risk_mode=risk_mode,
+        )
 
         spent = sum(c["spend_inr"] for c in selected)
         tot_lo = sum(c["exp_views_lo"] for c in selected)
         tot_mid = sum(c["exp_views_mid"] for c in selected)
         tot_hi = sum(c["exp_views_hi"] for c in selected)
+        tot_risk_adj = sum(c.get("risk_adjusted_views", c["exp_views_mid"]) for c in selected)
         tot_eng = sum(c["exp_engagements"] for c in selected)
         tot_posts = sum(c["posts"] for c in selected)
         blended_cpm = round(spent / max(tot_mid, 1.0) * 1000.0, 1) if tot_mid else 0.0
+        blended_cpm_cons = round(spent / max(tot_lo, 1.0) * 1000.0, 1) if tot_lo else 0.0
 
         verified_spend = sum(c["spend_inr"] for c in selected if c["audit_status"] == "Verified")
         review_spend = sum(c["spend_inr"] for c in selected if c["audit_status"] == "Needs Review")
@@ -372,9 +558,14 @@ class CampaignPlanner:
         review_budget_share_pct = round(review_spend / max(budget_inr, 1) * 100.0, 1)
         core_fit_share_pct = round(core_fit_spend / max(spent, 1) * 100.0, 1)
         capped_lifts_count = sum(1 for c in selected if c.get("lift_capped"))
+        drift_flagged_count = sum(1 for c in selected if c.get("drift_severity") in ("Medium", "High"))
         low_conf_spend = sum(c["spend_inr"] for c in selected if c["confidence"] == "Low")
         rising_count = sum(1 for c in selected if c["trend_status"] == "Rising")
-        max_rev_cap_pct = int({"conservative": 0, "balanced": 15, "experimental": 25}.get(risk_mode, 15))
+        max_rev_cap_pct = int(round(STRATEGY_MAX_REVIEW_SHARE.get(risk_mode, 0.15) * 100))
+        guarantee_disclaimer = (
+            "Conservative lower-bound uses calibrated 80% Mondrian q10 — it reduces downside exposure "
+            "but does not guarantee campaign outcomes."
+        )
         conflicts_resolved = [
             {"creator_id": c["creator_id"], **c["conflict"]}
             for c in selected
@@ -383,6 +574,7 @@ class CampaignPlanner:
         portfolio_guardrails = [
             f"Needs Review spend capped at ≤{max_rev_cap_pct}% of total budget ({_format_inr(review_spend)}, {review_budget_share_pct:.1f}% of budget).",
             "Single-creator pilot cap strictly ≤12% of budget for flagged accounts (even during leftover-budget pass).",
+            f"Minimum brand-fit floor enforced at ≥{float(min_brand_fit):.2f} ({len(skipped)} skipped/excluded).",
             f"Planning-time lift shrinkage applied when model exceeds 1.65× recent-5 median ({capped_lifts_count} pick(s) capped).",
             "Episodic TV-serial/trailer clip channels discounted on consumer product briefs.",
         ]
@@ -396,6 +588,10 @@ class CampaignPlanner:
         if review_spend > 0:
             what_could_prove_wrong.append(
                 f"{_format_inr(review_spend)} ({review_budget_share_pct:.1f}% of budget, capped ≤{max_rev_cap_pct}%) is in pilot test(s) flagged by Campaign Auditor; verify audience analytics before scaling."
+            )
+        if drift_flagged_count > 0:
+            what_could_prove_wrong.append(
+                f"{drift_flagged_count} selected creator(s) show statistical performance/format drift; treat historical baselines with added caution."
             )
         if cooling_share > 0.15:
             what_could_prove_wrong.append(
@@ -441,11 +637,12 @@ class CampaignPlanner:
         thesis = (
             f"Allocated {_format_inr(spent)} of {_format_inr(budget_inr)} across {len(selected)} anonymized creators "
             f"({tot_posts} total posts) for an expected {_short_num(tot_mid)} views (80% range: {_short_num(tot_lo)}–{_short_num(tot_hi)}) "
-            f"at ₹{blended_cpm:.0f} blended CPM (simulated fees). "
+            f"at ₹{blended_cpm:.0f} expected CPM / ₹{blended_cpm_cons:.0f} conservative CPM (simulated fees). "
             f"{core_fit_share_pct:.0f}% of spend is Core/Adjacent fit, {review_budget_share_pct:.1f}% of budget is Needs Review (capped ≤{max_rev_cap_pct}%), "
             f"and {len(conflicts_resolved)} agent disagreement(s) settled."
         )
 
+        clean_overrides = {str(k).upper().strip(): int(v) for k, v in (fee_overrides or {}).items()}
         return {
             "brief": brief,
             "budget_inr": int(budget_inr),
@@ -455,8 +652,12 @@ class CampaignPlanner:
             "prefer_tutorial": prefer_tutorial,
             "pinned_creators": pinned_creators or [],
             "excluded_creators": excluded_creators or [],
+            "min_brand_fit": float(min_brand_fit),
+            "min_creators": int(min_creators or 0),
+            "fee_overrides": clean_overrides,
             "t_today": self.t_today.strftime("%Y-%m-%d"),
             "is_simulated_pricing": True,
+            "guarantee_disclaimer": guarantee_disclaimer,
             "summary": {
                 "spent_inr": int(spent),
                 "remaining_inr": int(budget_inr - spent),
@@ -466,8 +667,12 @@ class CampaignPlanner:
                 "expected_views_lo": int(tot_lo),
                 "expected_views_mid": int(tot_mid),
                 "expected_views_hi": int(tot_hi),
+                "conservative_views_total": int(tot_lo),
+                "risk_adjusted_views_total": int(tot_risk_adj),
                 "expected_engagements_mid": int(tot_eng),
                 "blended_cpm_inr": blended_cpm,
+                "blended_cpm_expected_inr": blended_cpm,
+                "blended_cpm_conservative_inr": blended_cpm_cons,
                 "verified_spend_inr": int(verified_spend),
                 "review_spend_inr": int(review_spend),
                 "review_share_pct": review_share_pct,
@@ -475,9 +680,14 @@ class CampaignPlanner:
                 "core_fit_spend_inr": int(core_fit_spend),
                 "core_fit_share_pct": core_fit_share_pct,
                 "capped_lifts_count": int(capped_lifts_count),
+                "drift_flagged_creators_count": int(drift_flagged_count),
                 "max_review_cap_pct": max_rev_cap_pct,
+                "min_brand_fit_applied": round(float(min_brand_fit), 2),
+                "min_creators_requested": int(min_creators or 0),
+                "fee_overrides_count": len(clean_overrides),
                 "rising_creators_count": int(rising_count),
                 "conflicts_count": len(conflicts_resolved),
+                "guarantee_disclaimer": guarantee_disclaimer,
             },
             "portfolio_guardrails": portfolio_guardrails,
             "thesis": thesis,
@@ -486,6 +696,86 @@ class CampaignPlanner:
             "what_was_given_up": what_given_up,
             "what_could_prove_it_wrong": what_could_prove_wrong,
             "considered_and_skipped": skipped_highlights,
+        }
+
+    def compare_strategies(
+        self,
+        brief: str,
+        budget_inr: int = 1_000_000,
+        objective: str = "balanced",
+        avoid_terms: list[str] | None = None,
+        prefer_tutorial: bool = False,
+        excluded_creators: list[str] | None = None,
+        min_brand_fit: float = 0.24,
+        min_creators: int = 0,
+        fee_overrides: dict[str, int] | None = None,
+    ) -> dict[str, Any]:
+        """Compare Conservative, Balanced, and Growth strategies under identical constraints."""
+        modes = [
+            ("conservative", "Conservative", "Prioritizes lower-bound q10 reliability and 0% Needs Review spend."),
+            ("balanced", "Balanced", "Balances expected reach, brand fit, uncertainty penalty, and simulated CPM."),
+            ("growth", "Growth", "Prioritizes higher predicted reach (q50/q90 blend) while disclosing downside variance."),
+        ]
+        results: dict[str, Any] = {}
+        id_sets: dict[str, set[str]] = {}
+        for mode, label, desc in modes:
+            p = self.build_plan(
+                brief=brief,
+                budget_inr=budget_inr,
+                objective=objective,
+                risk_mode=mode,
+                avoid_terms=avoid_terms,
+                prefer_tutorial=prefer_tutorial,
+                excluded_creators=excluded_creators,
+                min_brand_fit=min_brand_fit,
+                min_creators=min_creators,
+                fee_overrides=fee_overrides,
+            )
+            s = p["summary"]
+            cids = [c["creator_id"] for c in p["selected"]]
+            id_sets[mode] = set(cids)
+            results[mode] = {
+                "risk_mode": mode,
+                "label": label,
+                "description": desc,
+                "downside_lambda": STRATEGY_DOWNSIDE_LAMBDA[mode],
+                "max_review_cap_pct": s["max_review_cap_pct"],
+                "creators_count": s["creators_count"],
+                "total_posts": s["total_posts"],
+                "spent_inr": s["spent_inr"],
+                "utilization_pct": s["utilization_pct"],
+                "expected_views_mid": s["expected_views_mid"],
+                "conservative_views_total": s["conservative_views_total"],
+                "expected_views_hi": s["expected_views_hi"],
+                "risk_adjusted_views_total": s["risk_adjusted_views_total"],
+                "blended_cpm_expected_inr": s["blended_cpm_expected_inr"],
+                "blended_cpm_conservative_inr": s["blended_cpm_conservative_inr"],
+                "core_fit_share_pct": s["core_fit_share_pct"],
+                "review_budget_share_pct": s["review_budget_share_pct"],
+                "drift_flagged_creators_count": s["drift_flagged_creators_count"],
+                "selected_ids": cids,
+            }
+
+        def _jaccard(a: str, b: str) -> float:
+            u = id_sets[a] | id_sets[b]
+            return round(len(id_sets[a] & id_sets[b]) / max(len(u), 1), 2)
+
+        return {
+            "brief": brief,
+            "budget_inr": int(budget_inr),
+            "objective": objective,
+            "min_brand_fit": float(min_brand_fit),
+            "min_creators": int(min_creators or 0),
+            "strategies": results,
+            "overlap_jaccard": {
+                "conservative_vs_balanced": _jaccard("conservative", "balanced"),
+                "balanced_vs_growth": _jaccard("balanced", "growth"),
+                "conservative_vs_growth": _jaccard("conservative", "growth"),
+            },
+            "guarantee_disclaimer": (
+                "All three strategies share identical budget, exclusions, fees, and brand-fit constraints. "
+                "Conservative mode uses calibrated 80% Mondrian q10 — it reduces downside exposure but does not guarantee outcomes."
+            ),
         }
 
     def explain_why_not(self, current_plan: dict[str, Any], target_creator_id: str) -> dict[str, Any]:
@@ -516,6 +806,8 @@ class CampaignPlanner:
             avoid_terms=current_plan["avoid_terms"],
             prefer_tutorial=current_plan["prefer_tutorial"],
             excluded_creators=current_plan["excluded_creators"],
+            min_brand_fit=current_plan.get("min_brand_fit", 0.24),
+            fee_overrides=current_plan.get("fee_overrides"),
         )
         all_map = {r["creator_id"]: r for r in eligible + skipped}
         target = all_map.get(cid)
@@ -538,6 +830,7 @@ class CampaignPlanner:
             cf_eligible,
             current_plan["budget_inr"],
             pinned=list(current_plan["pinned_creators"]) + [cid],
+            min_creators=current_plan.get("min_creators", 0),
             risk_mode=current_plan["risk_mode"],
         )
 
@@ -556,6 +849,8 @@ class CampaignPlanner:
             reasons.append(f"Low brand fit ({target['brand_fit_score']:.2f}/1.00) vs. selected picks.")
         if target["audit_status"] == "Needs Review":
             reasons.append(f"Campaign Auditor flagged: {target['audit_checks'][0]}")
+        if target.get("drift_severity") in ("Medium", "High"):
+            reasons.append(f"Drift monitor ({target['drift_severity']}): {target['drift'].get('evidence', '')}")
         if target["simulated_price_inr"] > current_plan["budget_inr"] * 0.35:
             reasons.append(f"High simulated fee ({_format_inr(target['simulated_price_inr'])}) crowds out diversified picks.")
         if not reasons:
@@ -600,12 +895,25 @@ class CampaignPlanner:
         d_budget = new_plan["budget_inr"] - old_plan["budget_inr"]
         d_spent = new_plan["summary"]["spent_inr"] - old_plan["summary"]["spent_inr"]
         d_views = new_plan["summary"]["expected_views_mid"] - old_plan["summary"]["expected_views_mid"]
+        d_cons = new_plan["summary"].get("expected_views_lo", 0) - old_plan["summary"].get("expected_views_lo", 0)
         d_cpm = round(new_plan["summary"]["blended_cpm_inr"] - old_plan["summary"]["blended_cpm_inr"], 1)
+        d_review = round(
+            new_plan["summary"].get("review_budget_share_pct", 0.0)
+            - old_plan["summary"].get("review_budget_share_pct", 0.0),
+            1,
+        )
+        d_drift = (
+            new_plan["summary"].get("drift_flagged_creators_count", 0)
+            - old_plan["summary"].get("drift_flagged_creators_count", 0)
+        )
         return {
             "delta_budget_inr": int(d_budget),
             "delta_spent_inr": int(d_spent),
             "delta_views_mid": int(d_views),
+            "delta_conservative_views": int(d_cons),
             "delta_cpm_inr": d_cpm,
+            "delta_review_share_pct": d_review,
+            "delta_drift_flagged": int(d_drift),
             "added": added,
             "dropped": dropped,
             "changed_posts": changed_posts,

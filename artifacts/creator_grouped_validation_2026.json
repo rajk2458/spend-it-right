@@ -1,0 +1,349 @@
+{
+  "evaluated_at_utc": "2026-12-30T06:50:55.356497+00:00",
+  "method": "5-Fold GroupKFold strictly grouped by creator_id (zero creator overlap between train and test)",
+  "total_posts": 31155,
+  "total_creators": 241,
+  "shorts_pct": 75.6,
+  "longform_pct": 24.4,
+  "cold_start_feature_cols": [
+    "log_duration_sec",
+    "is_short",
+    "is_short_60",
+    "pub_hour",
+    "pub_dow",
+    "title_len",
+    "title_caps_ratio",
+    "title_excl_count",
+    "title_has_question",
+    "tag_count",
+    "desc_len",
+    "is_tutorial_or_review",
+    "is_trailer_or_official",
+    "is_episode_or_part",
+    "is_hindi_hinglish",
+    "category_id"
+  ],
+  "history_feature_count": 39,
+  "zero_creator_overlap_verified": true,
+  "cold_start_oof_metrics": {
+    "global_median": {
+      "n": 31155,
+      "mae_log": 1.868,
+      "rmse_log": 2.3588,
+      "r2_log": -0.0037,
+      "spearman_rho": -0.0694,
+      "mdape_pct": 94.3
+    },
+    "category_median": {
+      "n": 31155,
+      "mae_log": 1.8133,
+      "rmse_log": 2.334,
+      "r2_log": 0.0173,
+      "spearman_rho": 0.1509,
+      "mdape_pct": 92.3
+    },
+    "category_format_median": {
+      "n": 31155,
+      "mae_log": 1.8157,
+      "rmse_log": 2.347,
+      "r2_log": 0.0063,
+      "spearman_rho": 0.1548,
+      "mdape_pct": 92.7
+    },
+    "cold_start_lgbm_q50": {
+      "n": 31155,
+      "mae_log": 1.8051,
+      "rmse_log": 2.3255,
+      "r2_log": 0.0244,
+      "spearman_rho": 0.2757,
+      "mdape_pct": 90.8
+    },
+    "cold_start_raw_80_coverage_pct": 65.19
+  },
+  "cold_start_by_format": {
+    "Shorts (<=180s)": {
+      "n": 23547,
+      "mae_log": 1.8501,
+      "rmse_log": 2.3695,
+      "r2_log": -0.059,
+      "spearman_rho": 0.1647,
+      "mdape_pct": 92.2
+    },
+    "Long-form (>180s)": {
+      "n": 7608,
+      "mae_log": 1.6659,
+      "rmse_log": 2.1838,
+      "r2_log": 0.2264,
+      "spearman_rho": 0.519,
+      "mdape_pct": 86.3
+    }
+  },
+  "unseen_creator_with_history_metrics": {
+    "all_posts_oof": {
+      "n": 31155,
+      "mae_log": 0.8799,
+      "rmse_log": 1.2253,
+      "r2_log": 0.7292,
+      "spearman_rho": 0.8461,
+      "mdape_pct": 58.7
+    },
+    "cold_start_first_post": {
+      "n": 241,
+      "mae_log": 1.9509,
+      "rmse_log": 2.4608,
+      "r2_log": 0.0127,
+      "spearman_rho": 0.0612,
+      "mdape_pct": 96.6
+    },
+    "sparse_lt_10_posts": {
+      "n": 2410,
+      "mae_log": 1.1009,
+      "rmse_log": 1.5311,
+      "r2_log": 0.6119,
+      "spearman_rho": 0.7764,
+      "mdape_pct": 67.7
+    },
+    "warm_history_ge_10_posts": {
+      "n": 28745,
+      "mae_log": 0.8614,
+      "rmse_log": 1.1961,
+      "r2_log": 0.7399,
+      "spearman_rho": 0.8519,
+      "mdape_pct": 58.0
+    }
+  },
+  "history_warmup_curve": [
+    {
+      "bucket": "0 (1st post)",
+      "n": 241,
+      "mae_log": 1.9509,
+      "rmse_log": 2.4608,
+      "r2_log": 0.0127,
+      "spearman_rho": 0.0612,
+      "mdape_pct": 96.6
+    },
+    {
+      "bucket": "1\u20132 posts",
+      "n": 482,
+      "mae_log": 1.1936,
+      "rmse_log": 1.6359,
+      "r2_log": 0.5816,
+      "spearman_rho": 0.7604,
+      "mdape_pct": 71.1
+    },
+    {
+      "bucket": "3\u20139 posts",
+      "n": 1687,
+      "mae_log": 0.953,
+      "rmse_log": 1.3111,
+      "r2_log": 0.7096,
+      "spearman_rho": 0.8413,
+      "mdape_pct": 62.3
+    },
+    {
+      "bucket": "10\u201329 posts",
+      "n": 4789,
+      "mae_log": 0.8882,
+      "rmse_log": 1.229,
+      "r2_log": 0.7399,
+      "spearman_rho": 0.8592,
+      "mdape_pct": 60.9
+    },
+    {
+      "bucket": "30+ posts",
+      "n": 23956,
+      "mae_log": 0.856,
+      "rmse_log": 1.1894,
+      "r2_log": 0.7399,
+      "spearman_rho": 0.8501,
+      "mdape_pct": 57.4
+    }
+  ],
+  "folds": [
+    {
+      "fold": 1,
+      "train_posts": 24933,
+      "train_creators": 193,
+      "test_posts": 6222,
+      "test_creators": 48,
+      "creator_overlap": 0,
+      "test_shorts_pct": 81.7,
+      "cold_start_lgb_mae": 1.9413,
+      "history_lgb_mae": 0.9423
+    },
+    {
+      "fold": 2,
+      "train_posts": 24921,
+      "train_creators": 192,
+      "test_posts": 6234,
+      "test_creators": 49,
+      "creator_overlap": 0,
+      "test_shorts_pct": 73.8,
+      "cold_start_lgb_mae": 1.786,
+      "history_lgb_mae": 0.9407
+    },
+    {
+      "fold": 3,
+      "train_posts": 24915,
+      "train_creators": 193,
+      "test_posts": 6240,
+      "test_creators": 48,
+      "creator_overlap": 0,
+      "test_shorts_pct": 69.3,
+      "cold_start_lgb_mae": 1.5976,
+      "history_lgb_mae": 0.8007
+    },
+    {
+      "fold": 4,
+      "train_posts": 24917,
+      "train_creators": 193,
+      "test_posts": 6238,
+      "test_creators": 48,
+      "creator_overlap": 0,
+      "test_shorts_pct": 71.5,
+      "cold_start_lgb_mae": 1.7048,
+      "history_lgb_mae": 0.8467
+    },
+    {
+      "fold": 5,
+      "train_posts": 24934,
+      "train_creators": 193,
+      "test_posts": 6221,
+      "test_creators": 48,
+      "creator_overlap": 0,
+      "test_shorts_pct": 81.7,
+      "cold_start_lgb_mae": 1.9967,
+      "history_lgb_mae": 0.8695
+    }
+  ],
+  "cold_start_priors_pre_t_today": {
+    "global": {
+      "q10_log": 8.2842,
+      "q50_log": 11.2774,
+      "q90_log": 14.3848,
+      "med_eng_rate": 0.0186
+    },
+    "by_category_format": {
+      "Comedy|long": {
+        "n": 408,
+        "q10_log": 11.5724,
+        "q50_log": 12.5358,
+        "q90_log": 14.0157,
+        "med_eng_rate": 0.0122
+      },
+      "Comedy|short": {
+        "n": 1057,
+        "q10_log": 7.3434,
+        "q50_log": 10.3148,
+        "q90_log": 15.4097,
+        "med_eng_rate": 0.0234
+      },
+      "Education|long": {
+        "n": 296,
+        "q10_log": 6.3264,
+        "q50_log": 10.8074,
+        "q90_log": 13.4627,
+        "med_eng_rate": 0.0151
+      },
+      "Education|short": {
+        "n": 1231,
+        "q10_log": 8.2698,
+        "q50_log": 10.8588,
+        "q90_log": 14.4443,
+        "med_eng_rate": 0.0169
+      },
+      "Entertainment|long": {
+        "n": 491,
+        "q10_log": 8.7701,
+        "q50_log": 12.5757,
+        "q90_log": 14.3311,
+        "med_eng_rate": 0.012
+      },
+      "Entertainment|short": {
+        "n": 2117,
+        "q10_log": 8.8705,
+        "q50_log": 11.5268,
+        "q90_log": 14.9408,
+        "med_eng_rate": 0.0282
+      },
+      "Gaming|long": {
+        "n": 759,
+        "q10_log": 10.8405,
+        "q50_log": 14.6796,
+        "q90_log": 15.893,
+        "med_eng_rate": 0.0077
+      },
+      "Howto & Style|long": {
+        "n": 1005,
+        "q10_log": 8.3408,
+        "q50_log": 10.9088,
+        "q90_log": 12.7559,
+        "med_eng_rate": 0.0171
+      },
+      "Howto & Style|short": {
+        "n": 4329,
+        "q10_log": 8.3668,
+        "q50_log": 10.773,
+        "q90_log": 13.6042,
+        "med_eng_rate": 0.0115
+      },
+      "Music|long": {
+        "n": 242,
+        "q10_log": 8.6013,
+        "q50_log": 12.7586,
+        "q90_log": 15.9231,
+        "med_eng_rate": 0.0199
+      },
+      "Music|short": {
+        "n": 219,
+        "q10_log": 5.8317,
+        "q50_log": 10.0883,
+        "q90_log": 13.2098,
+        "med_eng_rate": 0.0179
+      },
+      "People & Blogs|long": {
+        "n": 1306,
+        "q10_log": 8.1563,
+        "q50_log": 10.9011,
+        "q90_log": 13.9657,
+        "med_eng_rate": 0.0143
+      },
+      "People & Blogs|short": {
+        "n": 7301,
+        "q10_log": 8.0646,
+        "q50_log": 11.2409,
+        "q90_log": 14.0795,
+        "med_eng_rate": 0.023
+      },
+      "Science & Technology|long": {
+        "n": 1299,
+        "q10_log": 8.8503,
+        "q50_log": 11.9254,
+        "q90_log": 13.9891,
+        "med_eng_rate": 0.0119
+      },
+      "Science & Technology|short": {
+        "n": 2009,
+        "q10_log": 8.537,
+        "q50_log": 12.0659,
+        "q90_log": 14.8152,
+        "med_eng_rate": 0.0262
+      },
+      "Sports|long": {
+        "n": 226,
+        "q10_log": 7.647,
+        "q50_log": 10.5273,
+        "q90_log": 12.9251,
+        "med_eng_rate": 0.027
+      },
+      "Sports|short": {
+        "n": 591,
+        "q10_log": 8.4915,
+        "q50_log": 10.4807,
+        "q90_log": 12.6087,
+        "med_eng_rate": 0.024
+      }
+    }
+  },
+  "honest_interpretation": "Without ANY creator history (pure cold-start on brand-new creators), metadata alone yields MAE 1.805 / R\u00b2 0.024. Once even 10+ prior posts are observed on an unseen creator, the causal LightGBM model drops MAE to 0.861 (R\u00b2 0.740) \u2014 proving that accuracy depends primarily on causal creator history, NOT memorizing creator IDs."
+}
